@@ -83,9 +83,11 @@ object Duty {
         Store(context).onDuty = onDuty
         if (onDuty) {
             RefreshScheduler.cancel(context)
+            BoardAlerts.Reminder.cancelAll(context)
         } else {
             RefreshScheduler.refreshNow(context)
             RefreshScheduler.scheduleNext(context)
+            BoardAlerts.Reminder.arm(context)
         }
         Widget.updateAll(context)
     }
@@ -184,6 +186,7 @@ object RefreshScheduler {
 class WatchdogWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         RefreshScheduler.ensure(applicationContext)
+        BoardAlerts.checkStale(applicationContext)
         return Result.success()
     }
 }
@@ -199,6 +202,7 @@ class AlarmReceiver : BroadcastReceiver() {
             // Boot / app update / exact-alarm permission changed: alarms are gone, set them again.
             else -> {
                 NapAlarm.restore(context)
+                BoardAlerts.Reminder.arm(context)
                 RefreshScheduler.refreshNow(context)
                 RefreshScheduler.scheduleNext(context)
             }

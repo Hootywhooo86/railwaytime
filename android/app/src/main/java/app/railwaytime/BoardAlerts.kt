@@ -1,71 +1,196 @@
 package app.railwaytime
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import app.railwaytime.core.BoardParser
 import app.railwaytime.core.BoardWatch
+import app.railwaytime.core.DayTime
+import app.railwaytime.core.Predictor
 import app.railwaytime.core.RailClock
+import app.railwaytime.core.Reminders
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
- * Every new board goes through here: saved, checked for WORKING, and compared with the last
- * one so you get a notification when something odd happens (someone jumps ahead, rest broken).
+ * Every new board goes through here: saved, checked for WORKING, compared with the last one
+ * (someone jumps ahead, rest broken, likely train changes, you're next out), and the timed
+ * reminders (call heads-up, rest's up) are set from it.
  */
 object BoardAlerts {
     private const val CHANNEL = "board_alerts"
+    private const val ID_HEADS_UP = 110
+    private const val ID_REST_UP = 111
+    private const val ID_NEXT_OUT = 112
+    private const val ID_STALE = 113
 
     fun save(context: Context, text: String, url: String?) {
         val store = Store(context)
         val before = store.pageText
         store.saveBoard(text, url)
         Duty.checkWorking(context)
-        if (before == null || before == text) return
-        val today = LocalDate.now()
-        val old = BoardParser.parse(before, today)
-        val new = BoardParser.parse(text, today)
-        if (!old.isUsable || !new.isUsable) return
+        context.getSystemService(NotificationManager::class.java).cancel(ID_STALE) // fresh board now
         val now = RailClock.boardNow(store.settings, Instant.now())
-        BoardWatch.compare(old, new, now, store.settings.callLeadMin.toLong()).forEach { a ->
-            store.log("alert: ${a.title} — ${a.body}")
-            val wanted = if (a.kind == BoardWatch.Kind.TRAIN_CHANGED) store.trainAlerts else store.boardAlerts
-            if (wanted && !store.onDuty) notify(context, a)
+        val lead = store.settings.callLeadMin.toLong()
+        val today = LocalDate.now()
+        val new = BoardParser.parse(text, today)
+
+        if (before != null && before != text) {
+            val old = BoardParser.parse(before, today)
+            if (old.isUsable && new.isUsable) {
+                BoardWatch.compare(old, new, now, lead).forEach { a ->
+                    store.log("alert: ${a.title} — ${a.body}")
+                    val wanted = if (a.kind == BoardWatch.Kind.TRAIN_CHANGED) store.trainAlerts else store.boardAlerts
+                    if (wanted) post(context, 100 + a.kind.ordinal, a.title, a.body)
+                }
+            }
         }
+
+        // You're next out: only when that becomes true, not on every refresh.
+        if (new.cats.boardPosition != null && !Duty.isWorking(new.cats)) {
+            val p = Predictor.predict(new, now, lead)
+            val next = Reminders.isNextOut(p)
+            if (next && !store.lastNextOut && store.nextOutAlerts) {
+                store.log("alert: you're next out")
+                post(context, ID_NEXT_OUT, "You're next out", Reminders.nextOutBody(p))
+            }
+            store.lastNextOut = next
+        }
+        Reminder.arm(context)
     }
 
-    private fun notify(context: Context, a: BoardWatch.Alert) {
+    /** Shown only off duty, and only with notification permission. */
+    fun post(context: Context, id: Int, title: String, body: String, napButton: Boolean = false) {
+        val store = Store(context)
+        if (store.onDuty) return
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            Store(context).log("alert not shown: notifications are off for this app")
+            store.log("alert not shown: notifications are off for this app")
             return
         }
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Board alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Someone jumps ahead of you, your rest is broken, or your likely train changes"
+                description = "Board changes, call heads-up, rest's up, next out, board out of date"
             },
         )
         val open = PendingIntent.getActivity(
             context, 3, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = Notification.Builder(context, CHANNEL)
+        val b = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_refresh)
-            .setContentTitle(a.title)
-            .setContentText(a.body)
-            .setStyle(Notification.BigTextStyle().bigText(a.body))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .build()
+        if (napButton) {
+            val nap = PendingIntent.getActivity(
+                context, 4, Intent(context, NapActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(Notification.Action.Builder(null, "Set Nap Stop", nap).build())
+        }
         // One slot per kind: a newer alert of the same kind replaces the older one.
-        nm.notify(100 + a.kind.ordinal, n)
+        nm.notify(id, b.build())
+    }
+
+    /** Checked every 15 minutes while off duty: no fresh board means no alerts, so say so. */
+    fun checkStale(context: Context) {
+        val store = Store(context)
+        if (store.onDuty || !store.staleAlerts) return
+        val at = store.fetchedAt
+        if (!Reminders.isStale(at, System.currentTimeMillis(), store.staleMin.toLong()) || store.staleSentFor == at) return
+        store.staleSentFor = at
+        val last = DayTime.clock(LocalDateTime.ofInstant(Instant.ofEpochMilli(at), store.settings.homeZone))
+        val fix = when (store.status) {
+            Store.Status.BLOCKED -> "CN is blocking the app's browser: update from Chrome (wdiw)."
+            Store.Status.SIGN_IN -> "The IVRM visit expired: tap ⟳ to sign in again."
+            else -> "Tap ⟳, or update from Chrome."
+        }
+        store.log("alert: board out of date (last $last)")
+        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix")
+    }
+
+    /** Call heads-up and rest's up: exact alarms at the right moment, worked out again when they fire. */
+    object Reminder {
+        const val ACTION = "app.railwaytime.REMINDER"
+        private const val EARLY_OK_MS = 2 * 60_000L
+
+        private fun pending(context: Context, kind: String) = PendingIntent.getBroadcast(
+            context, kind.hashCode(),
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION).putExtra("kind", kind),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        private class Item(val kind: String, val due: Reminders.Due?, val enabled: Boolean, val sent: String?)
+
+        private fun items(context: Context): List<Item> {
+            val store = Store(context)
+            val s = store.snapshot()
+            val now = RailClock.boardNow(store.settings, Instant.now())
+            val p = s?.takeIf { it.cats.boardPosition != null && !Duty.isWorking(it.cats) }
+                ?.let { Predictor.predict(it, now, store.settings.callLeadMin.toLong()) }
+            return listOf(
+                Item("heads_up", p?.let { Reminders.headsUp(it, now, store.headsUpMin.toLong()) }, store.headsUpAlerts, store.sentHeadsUp),
+                Item("rest_up", s?.let { Reminders.restUp(it, p, now) }, store.restUpAlerts, store.sentRestUp),
+            )
+        }
+
+        /** Sets (or clears) both alarms from the current board. Sends a heads-up now if it's already due. */
+        fun arm(context: Context) {
+            val store = Store(context)
+            val am = context.getSystemService(AlarmManager::class.java)
+            items(context).forEach { item ->
+                am.cancel(pending(context, item.kind))
+                val due = item.due ?: return@forEach
+                if (store.onDuty || !item.enabled || item.sent == due.key) return@forEach
+                val at = RailClock.boardToInstant(store.settings, due.at).toEpochMilli()
+                if (at <= System.currentTimeMillis() + EARLY_OK_MS) {
+                    if (item.kind == "heads_up") fire(context, item.kind) // call is close already
+                    return@forEach
+                }
+                val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+                if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context, item.kind))
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context, item.kind))
+            }
+        }
+
+        /** The alarm went off: send it if the board still says so, and only once. */
+        fun fire(context: Context, kind: String) {
+            val store = Store(context)
+            val item = items(context).firstOrNull { it.kind == kind } ?: return
+            val due = item.due ?: return
+            if (store.onDuty || !item.enabled || item.sent == due.key) return
+            val at = RailClock.boardToInstant(store.settings, due.at).toEpochMilli()
+            if (at > System.currentTimeMillis() + EARLY_OK_MS) { arm(context); return } // moved later
+            store.log("reminder: ${due.title}")
+            when (kind) {
+                "heads_up" -> { store.sentHeadsUp = due.key; post(context, ID_HEADS_UP, due.title, due.body, napButton = true) }
+                "rest_up" -> { store.sentRestUp = due.key; post(context, ID_REST_UP, due.title, due.body) }
+            }
+        }
+
+        fun cancelAll(context: Context) {
+            val am = context.getSystemService(AlarmManager::class.java)
+            listOf("heads_up", "rest_up").forEach { am.cancel(pending(context, it)) }
+        }
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        BoardAlerts.Reminder.fire(context, intent.getStringExtra("kind") ?: return)
     }
 }

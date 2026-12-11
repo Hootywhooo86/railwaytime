@@ -40,6 +40,13 @@ object RailClock {
     /** "Now" in the clock IVRM's times are written in. */
     fun boardNow(s: AppSettings, now: Instant): LocalDateTime = if (s.boardInRailtime) railNow(s, now) else localNow(s, now)
 
+    /** The real moment a board time [t] stands for (railtime or local, per settings). */
+    fun boardToInstant(s: AppSettings, t: LocalDateTime): Instant {
+        if (!s.boardInRailtime) return t.atZone(s.homeZone).toInstant()
+        val guess = t.atZone(s.homeZone).toInstant()
+        return t.minusMinutes(offsetMinutes(s, guess).toLong()).atZone(s.homeZone).toInstant()
+    }
+
     /** A fixed-offset zone id for railtime right now, e.g. "GMT-07:00" (usable by TextClock). */
     fun railZoneId(s: AppSettings, now: Instant): String {
         val total = s.homeZone.rules.getOffset(now).totalSeconds / 60 + offsetMinutes(s, now)

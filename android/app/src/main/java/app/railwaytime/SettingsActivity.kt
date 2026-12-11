@@ -67,11 +67,24 @@ class SettingsActivity : Activity() {
         fun stepSize(d: Int) {
             store.widgetTextStep = store.widgetTextStep + d
             showSize()
-
-        findViewById<android.widget.CheckBox>(R.id.set_train_alerts).apply {
-            isChecked = store.trainAlerts
-            setOnCheckedChangeListener { _, on -> store.trainAlerts = on }
+            Widget.updateAll(this)
         }
+        findViewById<Button>(R.id.text_smaller).setOnClickListener { stepSize(-1) }
+        findViewById<Button>(R.id.text_bigger).setOnClickListener { stepSize(+1) }
+        showSize()
+
+        fun toggle(id: Int, get: () -> Boolean, set: (Boolean) -> Unit) =
+            findViewById<android.widget.CheckBox>(id).apply {
+                isChecked = get()
+                setOnCheckedChangeListener { _, on -> set(on); BoardAlerts.Reminder.arm(this@SettingsActivity) }
+            }
+        toggle(R.id.set_train_alerts, { store.trainAlerts }) { store.trainAlerts = it }
+        toggle(R.id.set_next_out_alerts, { store.nextOutAlerts }) { store.nextOutAlerts = it }
+        toggle(R.id.set_rest_up_alerts, { store.restUpAlerts }) { store.restUpAlerts = it }
+        toggle(R.id.set_heads_up_alerts, { store.headsUpAlerts }) { store.headsUpAlerts = it }
+        toggle(R.id.set_stale_alerts, { store.staleAlerts }) { store.staleAlerts = it }
+        val headsUpMin = findViewById<EditText>(R.id.set_heads_up_min).apply { setText(store.headsUpMin.toString()) }
+        val staleMin = findViewById<EditText>(R.id.set_stale_min).apply { setText(store.staleMin.toString()) }
         // Board alerts: also applies at once. Android 13+ needs notification permission.
         findViewById<android.widget.CheckBox>(R.id.set_alerts).apply {
             isChecked = store.boardAlerts
@@ -82,11 +95,6 @@ class SettingsActivity : Activity() {
                 ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
             }
         }
-            Widget.updateAll(this)
-        }
-        findViewById<Button>(R.id.text_smaller).setOnClickListener { stepSize(-1) }
-        findViewById<Button>(R.id.text_bigger).setOnClickListener { stepSize(+1) }
-        showSize()
 
         findViewById<Button>(R.id.btn_save).setOnClickListener {
             val zoneText = zone.text.toString().trim()
@@ -112,7 +120,10 @@ class SettingsActivity : Activity() {
                 ivrmUrl = ivrm.text.toString().trim().ifEmpty { d.ivrmUrl },
                 sharepointUrl = sharepoint.text.toString().trim().ifEmpty { d.sharepointUrl },
             )
+            store.headsUpMin = (headsUpMin.text.toString().trim().toIntOrNull() ?: 60).coerceIn(5, 600)
+            store.staleMin = (staleMin.text.toString().trim().toIntOrNull() ?: 180).coerceIn(60, 24 * 60)
             RefreshScheduler.scheduleNext(this)
+            BoardAlerts.Reminder.arm(this)
             Widget.updateAll(this)
             Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
             finish()

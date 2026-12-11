@@ -71,6 +71,35 @@
             android:layout_height="wrap_content"
             android:text="Notify me when my likely train changes" />
 
+        <CheckBox
+            android:id="@+id/set_next_out_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Notify me when I'm next out" />
+
+        <CheckBox
+            android:id="@+id/set_rest_up_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Notify me when my rest is up" />
+
+        <CheckBox
+            android:id="@+id/set_heads_up_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Heads-up before my likely call" />
+        <TextView style="@style/Label" android:text="Heads-up this many minutes before the call" />
+        <EditText android:id="@+id/set_heads_up_min" style="@style/Field" android:inputType="number" />
+
+        <CheckBox
+            android:id="@+id/set_stale_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tell me when the board hasn't updated (off duty)" />
+        <TextView style="@style/Label" android:text="…after this many minutes without a fresh board" />
+        <EditText android:id="@+id/set_stale_min" style="@style/Field" android:inputType="number" />
+
         <TextView style="@style/Heading" android:text="CLOCKS" />
 
         <TextView style="@style/Label" android:text="Local time zone (blank = phone's)" />

@@ -76,6 +76,7 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver android:name=".NapReceiver" android:exported="false" />
+        <receiver android:name=".ReminderReceiver" android:exported="false" />
 
         <receiver android:name=".RailWidget" android:exported="false" android:label="@string/app_name">
             <intent-filter>

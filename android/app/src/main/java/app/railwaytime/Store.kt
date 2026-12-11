@@ -123,6 +123,38 @@ class Store(context: Context) {
         get() = prefs.getBoolean("train_alerts", true)
         set(v) = prefs.edit().putBoolean("train_alerts", v).apply()
 
+    /** Reminder switches (all on by default) and what was already sent, so nothing repeats. */
+    var headsUpAlerts: Boolean
+        get() = prefs.getBoolean("heads_up_alerts", true)
+        set(v) = prefs.edit().putBoolean("heads_up_alerts", v).apply()
+    var headsUpMin: Int
+        get() = prefs.getInt("heads_up_min", 60)
+        set(v) = prefs.edit().putInt("heads_up_min", v).apply()
+    var staleAlerts: Boolean
+        get() = prefs.getBoolean("stale_alerts", true)
+        set(v) = prefs.edit().putBoolean("stale_alerts", v).apply()
+    var staleMin: Int
+        get() = prefs.getInt("stale_min", 180)
+        set(v) = prefs.edit().putInt("stale_min", v).apply()
+    var restUpAlerts: Boolean
+        get() = prefs.getBoolean("rest_up_alerts", true)
+        set(v) = prefs.edit().putBoolean("rest_up_alerts", v).apply()
+    var nextOutAlerts: Boolean
+        get() = prefs.getBoolean("next_out_alerts", true)
+        set(v) = prefs.edit().putBoolean("next_out_alerts", v).apply()
+    var sentHeadsUp: String?
+        get() = prefs.getString("sent_heads_up", null)
+        set(v) = prefs.edit().putString("sent_heads_up", v).apply()
+    var sentRestUp: String?
+        get() = prefs.getString("sent_rest_up", null)
+        set(v) = prefs.edit().putString("sent_rest_up", v).apply()
+    var staleSentFor: Long
+        get() = prefs.getLong("stale_sent_for", 0)
+        set(v) = prefs.edit().putLong("stale_sent_for", v).apply()
+    var lastNextOut: Boolean
+        get() = prefs.getBoolean("last_next_out", false)
+        set(v) = prefs.edit().putBoolean("last_next_out", v).apply()
+
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?
         get() = prefs.getString("cert_alias", null)
