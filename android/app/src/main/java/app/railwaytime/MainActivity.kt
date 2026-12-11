@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +32,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // Board alerts are on by default; they need notification permission on Android 13+.
+        if (Build.VERSION.SDK_INT >= 33 && Store(this).boardAlerts &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
         findViewById<Button>(R.id.btn_duty).setOnClickListener { Duty.toggle(this); render() }
         findViewById<Button>(R.id.btn_signin).setOnClickListener {
             // CN refusing the in-app browser? Go the quick way instead of a slow, failing sign-in.

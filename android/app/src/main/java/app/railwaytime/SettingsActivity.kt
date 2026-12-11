@@ -67,6 +67,17 @@ class SettingsActivity : Activity() {
         fun stepSize(d: Int) {
             store.widgetTextStep = store.widgetTextStep + d
             showSize()
+
+        // Board alerts: also applies at once. Android 13+ needs notification permission.
+        findViewById<android.widget.CheckBox>(R.id.set_alerts).apply {
+            isChecked = store.boardAlerts
+            setOnCheckedChangeListener { _, on ->
+                store.boardAlerts = on
+                if (on && android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
+            }
+        }
             Widget.updateAll(this)
         }
         findViewById<Button>(R.id.text_smaller).setOnClickListener { stepSize(-1) }

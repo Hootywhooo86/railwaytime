@@ -166,8 +166,7 @@ class IvrmActivity : Activity() {
         loads[view] = mine
         CnWeb.readBoard(view, stillWanted = { loads[view] == mine && view in pages && !isFinishing }, done = { text ->
             if (text != null) {
-                Store(this).saveBoard(text, view.url)
-                Duty.checkWorking(this)
+                BoardAlerts.save(this, text, view.url)
                 log("board found at ${CnWeb.safeUrl(view.url)}")
                 CookieManager.getInstance().flush()
                 Widget.updateAll(this)

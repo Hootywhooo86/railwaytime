@@ -113,6 +113,11 @@ class Store(context: Context) {
         get() = prefs.getInt("widget_text_step", 0).coerceIn(WIDGET_TEXT_STEPS)
         set(v) = prefs.edit().putInt("widget_text_step", v.coerceIn(WIDGET_TEXT_STEPS)).apply()
 
+    /** Notify when someone jumps ahead of you or your rest is broken. */
+    var boardAlerts: Boolean
+        get() = prefs.getBoolean("board_alerts", true)
+        set(v) = prefs.edit().putBoolean("board_alerts", v).apply()
+
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?
         get() = prefs.getString("cert_alias", null)

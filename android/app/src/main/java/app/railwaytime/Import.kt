@@ -27,8 +27,7 @@ object Importer {
             store.log("$source: no board found (${text.length} chars)")
             return false
         }
-        store.saveBoard(text, url = null)
-        Duty.checkWorking(context)
+        BoardAlerts.save(context, text, url = null)
         store.log("$source: board imported")
         Widget.updateAll(context)
         return true

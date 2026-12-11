@@ -56,6 +56,15 @@
             <Button android:id="@+id/text_bigger" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="Bigger" android:text="A+" />
         </LinearLayout>
 
+        <TextView style="@style/Heading" android:text="ALERTS" />
+
+        <CheckBox
+            android:id="@+id/set_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Notify me when someone jumps ahead of me or my rest is broken" />
+
         <TextView style="@style/Heading" android:text="CLOCKS" />
 
         <TextView style="@style/Label" android:text="Local time zone (blank = phone's)" />

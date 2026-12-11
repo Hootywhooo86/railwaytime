@@ -237,8 +237,7 @@ object Refresher {
         try {
             when (val r = IvrmFetcher.fetch(context, store.boardUrl, store.settings, manual)) {
                 is IvrmFetcher.Result.Board -> {
-                    store.saveBoard(r.text, r.url)
-                    Duty.checkWorking(context)
+                    BoardAlerts.save(context, r.text, r.url)
                     store.log("refresh: board updated")
                 }
                 IvrmFetcher.Result.SignIn -> {
