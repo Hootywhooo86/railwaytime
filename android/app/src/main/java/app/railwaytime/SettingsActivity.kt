@@ -86,12 +86,10 @@ class SettingsActivity : Activity() {
         toggle(R.id.set_big_alerts, { store.bigAlerts }) { on ->
             store.bigAlerts = on
             // Android 14+ asks you to allow full-screen alerts for the app.
-            if (on && android.os.Build.VERSION.SDK_INT >= 34 &&
-                !getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
-            ) {
-                Toast.makeText(this, "Allow full-screen notifications for When Do I Work", Toast.LENGTH_LONG).show()
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
-            }
+            if (on) askBigScreen()
+        }
+        findViewById<Button>(R.id.big_setup).setOnClickListener {
+            if (bigScreenReady()) Toast.makeText(this, "Big screen is all set ✓", Toast.LENGTH_SHORT).show() else askBigScreen()
         }
         val headsUpMin = findViewById<EditText>(R.id.set_heads_up_min).apply { setText(store.headsUpMin.toString()) }
         val staleMin = findViewById<EditText>(R.id.set_stale_min).apply { setText(store.staleMin.toString()) }
@@ -140,10 +138,34 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /**
+     * Big screen needs two Android switches: full-screen notifications (locked phone, Android 14+)
+     * and "Display over other apps" (phone in use). Asks for whichever is still off, one at a time.
+     */
+    private fun bigScreenReady() = FullScreen.allowed(this) && (android.os.Build.VERSION.SDK_INT < 34 ||
+        getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent())
+
     override fun onResume() {
         super.onResume()
         Themer.apply(this)
+        findViewById<Button>(R.id.big_setup).text = if (bigScreenReady()) "Big screen allowed ✓" else "Allow big screen"
     }
+
+    private fun askBigScreen() {
+        val pkg = android.net.Uri.parse("package:$packageName")
+        when {
+            android.os.Build.VERSION.SDK_INT >= 34 &&
+                !getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent() -> {
+                Toast.makeText(this, "Allow full-screen notifications, then come back", Toast.LENGTH_LONG).show()
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg))
+            }
+            !FullScreen.allowed(this) -> {
+                Toast.makeText(this, "Allow \"Display over other apps\" so alerts fill the screen while you use the phone", Toast.LENGTH_LONG).show()
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg))
+            }
+        }
+    }
+
 
     /** Colours apply straight away: here, in the app and on the widget. */
     private fun themeChanged() {

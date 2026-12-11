@@ -103,15 +103,15 @@ object BoardAlerts {
             )
             b.addAction(Notification.Action.Builder(null, "Set Nap Stop", nap).build())
         }
+        val screen = Intent(context, AlertActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(AlertActivity.EXTRA_ID, id)
+            .putExtra(AlertActivity.EXTRA_TITLE, title)
+            .putExtra(AlertActivity.EXTRA_BODY, body)
+            .putExtra(AlertActivity.EXTRA_NAP, napButton)
         if (big && store.bigAlerts) {
             val full = PendingIntent.getActivity(
-                context, 1000 + id,
-                Intent(context, AlertActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(AlertActivity.EXTRA_ID, id)
-                    .putExtra(AlertActivity.EXTRA_TITLE, title)
-                    .putExtra(AlertActivity.EXTRA_BODY, body)
-                    .putExtra(AlertActivity.EXTRA_NAP, napButton),
+                context, 1000 + id, screen,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             // Android fills the screen when the phone is locked or asleep; in use, it drops down from the top.
@@ -121,6 +121,9 @@ object BoardAlerts {
         }
         // One slot per kind: a newer alert of the same kind replaces the older one.
         nm.notify(id, b.build())
+        // While you're using the phone Android only drops a full-screen notification down from the
+        // top. With "Display over other apps" allowed, open the alert screen over whatever's showing.
+        if (big && store.bigAlerts) FullScreen.open(context, screen)
     }
 
     /** Checked every 15 minutes while off duty: no fresh board means no alerts, so say so. */
@@ -137,7 +140,7 @@ object BoardAlerts {
             else -> "Tap ⟳, or update from Chrome."
         }
         store.log("alert: board out of date (last $last)")
-        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix", big = false)
+        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix")
     }
 
     /** Call heads-up and rest's up: exact alarms at the right moment, worked out again when they fire. */

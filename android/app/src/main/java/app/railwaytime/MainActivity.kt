@@ -36,6 +36,17 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && Store(this).boardAlerts &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+        else if (Store(this).bigAlerts && !FullScreen.allowed(this) && !Store(this).askedBigScreen) {
+            Store(this).askedBigScreen = true
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Full-screen alerts")
+                .setMessage("To have alerts fill the screen even while you're using the phone, allow \"Display over other apps\" for When Do I Work. You can do it later in Settings → ALERTS.")
+                .setPositiveButton("Allow") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                }
+                .setNegativeButton("Not now", null)
+                .show()
+        }
         findViewById<Button>(R.id.btn_duty).setOnClickListener { Duty.toggle(this); render() }
         findViewById<Button>(R.id.btn_signin).setOnClickListener {
             // CN refusing the in-app browser? Go the quick way instead of a slow, failing sign-in.

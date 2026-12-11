@@ -63,7 +63,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Big screen: show alerts full screen when the phone is locked" />
+            android:text="Big screen: every alert fills the screen, locked or not" />
+        <Button
+            android:id="@+id/big_setup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Allow big screen" />
 
         <CheckBox
             android:id="@+id/set_alerts"

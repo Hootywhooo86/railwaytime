@@ -134,6 +134,9 @@ class Store(context: Context) {
     var bigAlerts: Boolean
         get() = prefs.getBoolean("big_alerts", true)
         set(v) = prefs.edit().putBoolean("big_alerts", v).apply()
+    var askedBigScreen: Boolean
+        get() = prefs.getBoolean("asked_big_screen", false)
+        set(v) = prefs.edit().putBoolean("asked_big_screen", v).apply()
     var staleAlerts: Boolean
         get() = prefs.getBoolean("stale_alerts", true)
         set(v) = prefs.edit().putBoolean("stale_alerts", v).apply()
