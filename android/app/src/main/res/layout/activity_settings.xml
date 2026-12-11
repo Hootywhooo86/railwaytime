@@ -69,6 +69,19 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Allow big screen" />
+        <TextView
+            android:id="@+id/big_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="@color/ink"
+            android:textSize="13sp" />
+        <Button
+            android:id="@+id/big_test"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Send test alert in 10 s" />
 
         <CheckBox
             android:id="@+id/set_alerts"

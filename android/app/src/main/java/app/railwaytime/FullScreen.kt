@@ -23,7 +23,7 @@ object FullScreen {
         val app = context.applicationContext
         Handler(Looper.getMainLooper()).post {
             val wm = app.getSystemService(WindowManager::class.java)
-            val dot = View(app)
+            val dot = View(app).apply { setBackgroundColor(0x01000000) } // 1 px, all but see-through
             val added = runCatching {
                 wm.addView(
                     dot,
@@ -36,9 +36,12 @@ object FullScreen {
                     ),
                 )
             }.isSuccess
-            runCatching { app.startActivity(intent) }
-                .onFailure { Store(app).log("alert screen not opened: ${it.message}") }
-            if (added) Handler(Looper.getMainLooper()).postDelayed({ runCatching { wm.removeView(dot) } }, 1_500)
+            // Start once the dot is on screen: Android 15+ checks for a visible overlay at that moment.
+            Handler(Looper.getMainLooper()).postDelayed({
+                runCatching { app.startActivity(intent) }
+                    .onFailure { Store(app).log("alert screen not opened: ${it.message}") }
+            }, if (added) 300 else 0)
+            if (added) Handler(Looper.getMainLooper()).postDelayed({ runCatching { wm.removeView(dot) } }, 2_000)
         }
     }
 }

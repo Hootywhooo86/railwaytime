@@ -80,11 +80,7 @@ object BoardAlerts {
             return
         }
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Board alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Board changes, call heads-up, rest's up, next out, board out of date"
-            },
-        )
+        ensureChannel(context)
         val open = PendingIntent.getActivity(
             context, 3, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -124,6 +120,48 @@ object BoardAlerts {
         // While you're using the phone Android only drops a full-screen notification down from the
         // top. With "Display over other apps" allowed, open the alert screen over whatever's showing.
         if (big && store.bigAlerts) FullScreen.open(context, screen)
+    }
+
+    private fun ensureChannel(context: Context) {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "Board alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Board changes, call heads-up, rest's up, next out, board out of date"
+            },
+        )
+    }
+
+    /** The Board alerts channel still pops up (Android lets you turn that down per channel). */
+    fun channelLoud(context: Context): Boolean {
+        ensureChannel(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        return nm.areNotificationsEnabled() &&
+            (nm.getNotificationChannel(CHANNEL)?.importance ?: 0) >= NotificationManager.IMPORTANCE_HIGH
+    }
+
+    fun channelSettings(context: Context): Intent =
+        Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL)
+
+    /** Everything big-screen alerts need, in the order to fix them. */
+    fun bigScreenChecks(context: Context): List<Pair<String, Boolean>> {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        return listOf(
+            "Big screen switch on" to Store(context).bigAlerts,
+            "Notifications allowed" to (Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED),
+            "Board alerts set to pop on screen" to channelLoud(context),
+            "Full-screen notifications (locked phone)" to (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()),
+            "Display over other apps (phone in use)" to FullScreen.allowed(context),
+        )
+    }
+
+    /** A pretend alert 10 s from now, to check big screen works locked and in use. */
+    fun sendTest(context: Context) {
+        val app = context.applicationContext
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            post(app, 199, "Test alert", "If this fills your screen, big screen alerts are working.")
+        }, 10_000)
     }
 
     /** Checked every 15 minutes while off duty: no fresh board means no alerts, so say so. */

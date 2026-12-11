@@ -83,8 +83,13 @@ class SettingsActivity : Activity() {
         toggle(R.id.set_rest_up_alerts, { store.restUpAlerts }) { store.restUpAlerts = it }
         toggle(R.id.set_heads_up_alerts, { store.headsUpAlerts }) { store.headsUpAlerts = it }
         toggle(R.id.set_stale_alerts, { store.staleAlerts }) { store.staleAlerts = it }
+        findViewById<Button>(R.id.big_test).setOnClickListener {
+            Toast.makeText(this, "Test alert in 10 seconds: try it with the phone locked, and again while using another app", Toast.LENGTH_LONG).show()
+            BoardAlerts.sendTest(this)
+        }
         toggle(R.id.set_big_alerts, { store.bigAlerts }) { on ->
             store.bigAlerts = on
+            showBigStatus()
             // Android 14+ asks you to allow full-screen alerts for the app.
             if (on) askBigScreen()
         }
@@ -142,18 +147,35 @@ class SettingsActivity : Activity() {
      * Big screen needs two Android switches: full-screen notifications (locked phone, Android 14+)
      * and "Display over other apps" (phone in use). Asks for whichever is still off, one at a time.
      */
-    private fun bigScreenReady() = FullScreen.allowed(this) && (android.os.Build.VERSION.SDK_INT < 34 ||
-        getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent())
+    private fun bigScreenReady() = BoardAlerts.bigScreenChecks(this).all { it.second }
 
     override fun onResume() {
         super.onResume()
         Themer.apply(this)
-        findViewById<Button>(R.id.big_setup).text = if (bigScreenReady()) "Big screen allowed ✓" else "Allow big screen"
+        showBigStatus()
+    }
+
+    private fun showBigStatus() {
+        findViewById<Button>(R.id.big_setup).text = if (bigScreenReady()) "Big screen allowed ✓" else "Fix what's missing"
+        findViewById<TextView>(R.id.big_status).text =
+            BoardAlerts.bigScreenChecks(this).joinToString("\n") { (name, ok) -> (if (ok) "✓ " else "✗ ") + name }
     }
 
     private fun askBigScreen() {
         val pkg = android.net.Uri.parse("package:$packageName")
         when {
+            !Store(this).bigAlerts -> {
+                Store(this).bigAlerts = true
+                findViewById<android.widget.CheckBox>(R.id.set_big_alerts).isChecked = true
+                showBigStatus()
+            }
+            android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 3)
+            !BoardAlerts.channelLoud(this) -> {
+                Toast.makeText(this, "Turn on \"Pop on screen\" for Board alerts", Toast.LENGTH_LONG).show()
+                startActivity(BoardAlerts.channelSettings(this))
+            }
             android.os.Build.VERSION.SDK_INT >= 34 &&
                 !getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent() -> {
                 Toast.makeText(this, "Allow full-screen notifications, then come back", Toast.LENGTH_LONG).show()
