@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fitsSystemWindows="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        style="@style/Pixel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="BOARD ALERT"
+        android:textColor="@color/teal"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/alert_clock"
+        style="@style/Pixel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:textColor="@color/muted"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/alert_title"
+        style="@style/Pixel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="36dp"
+        android:gravity="center"
+        android:lineSpacingExtra="10dp"
+        android:textColor="@color/orange"
+        android:textSize="22sp" />
+
+    <TextView
+        android:id="@+id/alert_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:gravity="center"
+        android:lineSpacingExtra="6dp"
+        android:textColor="@color/ink"
+        android:textSize="20sp" />
+
+    <Button
+        android:id="@+id/alert_nap"
+        style="@style/PixelButtonWide"
+        android:layout_marginTop="44dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="22dp"
+        android:text="SET NAP STOP"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/alert_open"
+        style="@style/PixelButtonWide"
+        android:layout_marginTop="12dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="22dp"
+        android:text="OPEN BOARD"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/alert_dismiss"
+        style="@style/PixelButton"
+        android:layout_width="match_parent"
+        android:layout_weight="0"
+        android:layout_marginTop="12dp"
+        android:paddingTop="22dp"
+        android:paddingBottom="24dp"
+        android:text="GOT IT"
+        android:textSize="14sp" />
+</LinearLayout>

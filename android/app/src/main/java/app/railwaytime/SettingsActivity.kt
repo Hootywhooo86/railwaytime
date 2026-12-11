@@ -83,6 +83,16 @@ class SettingsActivity : Activity() {
         toggle(R.id.set_rest_up_alerts, { store.restUpAlerts }) { store.restUpAlerts = it }
         toggle(R.id.set_heads_up_alerts, { store.headsUpAlerts }) { store.headsUpAlerts = it }
         toggle(R.id.set_stale_alerts, { store.staleAlerts }) { store.staleAlerts = it }
+        toggle(R.id.set_big_alerts, { store.bigAlerts }) { on ->
+            store.bigAlerts = on
+            // Android 14+ asks you to allow full-screen alerts for the app.
+            if (on && android.os.Build.VERSION.SDK_INT >= 34 &&
+                !getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+            ) {
+                Toast.makeText(this, "Allow full-screen notifications for When Do I Work", Toast.LENGTH_LONG).show()
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
+            }
+        }
         val headsUpMin = findViewById<EditText>(R.id.set_heads_up_min).apply { setText(store.headsUpMin.toString()) }
         val staleMin = findViewById<EditText>(R.id.set_stale_min).apply { setText(store.staleMin.toString()) }
         // Board alerts: also applies at once. Android 13+ needs notification permission.

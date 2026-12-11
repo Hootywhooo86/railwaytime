@@ -130,6 +130,10 @@ class Store(context: Context) {
     var headsUpMin: Int
         get() = prefs.getInt("heads_up_min", 60)
         set(v) = prefs.edit().putInt("heads_up_min", v).apply()
+    /** Show alerts full screen over the lock screen. */
+    var bigAlerts: Boolean
+        get() = prefs.getBoolean("big_alerts", true)
+        set(v) = prefs.edit().putBoolean("big_alerts", v).apply()
     var staleAlerts: Boolean
         get() = prefs.getBoolean("stale_alerts", true)
         set(v) = prefs.edit().putBoolean("stale_alerts", v).apply()

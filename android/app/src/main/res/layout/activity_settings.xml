@@ -59,6 +59,13 @@
         <TextView style="@style/Heading" android:text="ALERTS" />
 
         <CheckBox
+            android:id="@+id/set_big_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Big screen: show alerts full screen when the phone is locked" />
+
+        <CheckBox
             android:id="@+id/set_alerts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

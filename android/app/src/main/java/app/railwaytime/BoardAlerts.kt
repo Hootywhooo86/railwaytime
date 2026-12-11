@@ -69,7 +69,8 @@ object BoardAlerts {
     }
 
     /** Shown only off duty, and only with notification permission. */
-    fun post(context: Context, id: Int, title: String, body: String, napButton: Boolean = false) {
+    /** [big]: also fill the screen (over the lock screen) when the phone is locked or asleep. */
+    fun post(context: Context, id: Int, title: String, body: String, napButton: Boolean = false, big: Boolean = true) {
         val store = Store(context)
         if (store.onDuty) return
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -102,6 +103,22 @@ object BoardAlerts {
             )
             b.addAction(Notification.Action.Builder(null, "Set Nap Stop", nap).build())
         }
+        if (big && store.bigAlerts) {
+            val full = PendingIntent.getActivity(
+                context, 1000 + id,
+                Intent(context, AlertActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(AlertActivity.EXTRA_ID, id)
+                    .putExtra(AlertActivity.EXTRA_TITLE, title)
+                    .putExtra(AlertActivity.EXTRA_BODY, body)
+                    .putExtra(AlertActivity.EXTRA_NAP, napButton),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            // Android fills the screen when the phone is locked or asleep; in use, it drops down from the top.
+            b.setFullScreenIntent(full, true)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+        }
         // One slot per kind: a newer alert of the same kind replaces the older one.
         nm.notify(id, b.build())
     }
@@ -120,7 +137,7 @@ object BoardAlerts {
             else -> "Tap ⟳, or update from Chrome."
         }
         store.log("alert: board out of date (last $last)")
-        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix")
+        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix", big = false)
     }
 
     /** Call heads-up and rest's up: exact alarms at the right moment, worked out again when they fire. */
