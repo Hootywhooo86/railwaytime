@@ -118,6 +118,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("board_alerts", true)
         set(v) = prefs.edit().putBoolean("board_alerts", v).apply()
 
+    /** Notify when the likely train changes. */
+    var trainAlerts: Boolean
+        get() = prefs.getBoolean("train_alerts", true)
+        set(v) = prefs.edit().putBoolean("train_alerts", v).apply()
+
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?
         get() = prefs.getString("cert_alias", null)

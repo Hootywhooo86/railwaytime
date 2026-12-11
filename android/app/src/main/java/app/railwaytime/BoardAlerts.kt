@@ -33,9 +33,10 @@ object BoardAlerts {
         val new = BoardParser.parse(text, today)
         if (!old.isUsable || !new.isUsable) return
         val now = RailClock.boardNow(store.settings, Instant.now())
-        BoardWatch.compare(old, new, now).forEach { a ->
+        BoardWatch.compare(old, new, now, store.settings.callLeadMin.toLong()).forEach { a ->
             store.log("alert: ${a.title} — ${a.body}")
-            if (store.boardAlerts && !store.onDuty) notify(context, a)
+            val wanted = if (a.kind == BoardWatch.Kind.TRAIN_CHANGED) store.trainAlerts else store.boardAlerts
+            if (wanted && !store.onDuty) notify(context, a)
         }
     }
 
@@ -49,7 +50,7 @@ object BoardAlerts {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Board alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Someone jumps ahead of you, or your rest is broken"
+                description = "Someone jumps ahead of you, your rest is broken, or your likely train changes"
             },
         )
         val open = PendingIntent.getActivity(

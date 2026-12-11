@@ -70,3 +70,38 @@ class BoardWatchTest {
         assertEquals(0, BoardWatch.compare(before, after, now).size)
     }
 }
+
+class TrainChangeTest {
+    private val now = LocalDateTime.of(2026, 12, 11, 12, 0)
+    private fun t(sym: String, h: Int, m: Int = 0) = PoolTrain(sym, 11, "Planned", now.withHour(h).withMinute(m))
+    private val board = listOf(BoardEntry(1, "SS", null, "A0", false, null), BoardEntry(2, "DF", null, "A0", false, null))
+    private fun snap(trains: List<PoolTrain>, pos: Int = 3) = BoardSnapshot(CatsInfo(status = "AVAILABLE", boardPosition = pos), board, trains)
+
+    private fun trainAlerts(old: BoardSnapshot, new: BoardSnapshot) =
+        BoardWatch.compare(old, new, now).filter { it.kind == BoardWatch.Kind.TRAIN_CHANGED }
+
+    @Test fun sameTrainNoAlert() {
+        val s = snap(listOf(t("A1", 15), t("B2", 16), t("C3", 17)))
+        assertEquals(0, trainAlerts(s, s.copy()).size)
+    }
+
+    @Test fun newTrainSlottedInChangesMine() {
+        val old = snap(listOf(t("A1", 15), t("B2", 16), t("C3", 17)))
+        val new = snap(listOf(t("A1", 15), t("X9", 15, 30), t("B2", 16), t("C3", 17)))
+        val a = trainAlerts(old, new).single()
+        assertEquals("Likely train now B2", a.title)
+        assertTrue(a.body, a.body.startsWith("Was C3 · Plan 17:00 · Call 15:00. Now B2 · Plan 16:00"))
+    }
+
+    @Test fun myTrainRetimed() {
+        val old = snap(listOf(t("A1", 15), t("B2", 16), t("C3", 17)))
+        val new = snap(listOf(t("A1", 15), t("B2", 16), t("C3", 18, 30)))
+        assertEquals("C3 time changed", trainAlerts(old, new).single().title)
+    }
+
+    @Test fun trainDroppedOffLineup() {
+        val old = snap(listOf(t("A1", 15), t("B2", 16), t("C3", 17)))
+        val new = snap(listOf(t("A1", 15), t("B2", 16)))
+        assertEquals("No likely train in the lineup now", trainAlerts(old, new).single().title)
+    }
+}

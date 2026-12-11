@@ -9,7 +9,7 @@ import java.time.LocalDateTime
  */
 object BoardWatch {
     data class Alert(val kind: Kind, val title: String, val body: String)
-    enum class Kind { JUMPED_AHEAD, REST_BROKEN }
+    enum class Kind { JUMPED_AHEAD, REST_BROKEN, TRAIN_CHANGED }
 
     /** Rest times can shift a few minutes between reads; ignore changes smaller than this. */
     private const val SLACK_MIN = 5L
@@ -19,12 +19,13 @@ object BoardWatch {
     /** "R W" and "RW" are the same person. */
     private fun key(init: String) = init.replace(" ", "").uppercase()
 
-    fun compare(old: BoardSnapshot, new: BoardSnapshot, now: LocalDateTime): List<Alert> {
+    fun compare(old: BoardSnapshot, new: BoardSnapshot, now: LocalDateTime, callLeadMin: Long = 120): List<Alert> {
         // Out working, or just back: the whole board around you changes. Nothing to compare.
         if (working(old.cats) || working(new.cats)) return emptyList()
         val alerts = mutableListOf<Alert>()
         jumpedAhead(old, new)?.let(alerts::add)
         restBroken(old, new, now)?.let(alerts::add)
+        trainChanged(old, new, now, callLeadMin)?.let(alerts::add)
         return alerts
     }
 
@@ -48,6 +49,36 @@ object BoardWatch {
             if (newPos != oldPos) "You're %02d (was %02d).".format(newPos, oldPos) else "You're still %02d.".format(newPos),
         ).joinToString(" ")
         return Alert(Kind.JUMPED_AHEAD, title, body)
+    }
+
+    private fun describe(t: PoolTrain, lead: Long) =
+        "${t.symbol} · ${t.statusWord} ${DayTime.clock(t.planned)} · Call ${DayTime.clock(t.planned.minusMinutes(lead))}"
+
+    /**
+     * Both boards are predicted at the same moment, so a different answer comes from the board
+     * itself (new trains, changed times, people moving), not from the clock moving on.
+     */
+    private fun trainChanged(old: BoardSnapshot, new: BoardSnapshot, now: LocalDateTime, lead: Long): Alert? {
+        if (old.cats.boardPosition == null || new.cats.boardPosition == null) return null
+        val was = Predictor.predict(old, now, lead).myTrain?.train
+        val p = Predictor.predict(new, now, lead)
+        val isNow = p.myTrain?.train
+        if (was?.label == isNow?.label && was?.planned == isNow?.planned) return null
+        return when {
+            isNow == null -> Alert(
+                Kind.TRAIN_CHANGED, "No likely train in the lineup now",
+                "Was ${describe(was!!, lead)}. Now ${p.trainsBeyondLineup} more train(s) needed to reach you.",
+            )
+            was == null -> Alert(Kind.TRAIN_CHANGED, "Likely train: ${isNow.symbol}", describe(isNow, lead))
+            was.label == isNow.label -> Alert(
+                Kind.TRAIN_CHANGED, "${isNow.symbol} time changed",
+                "Was Plan ${DayTime.clock(was.planned)}. Now ${describe(isNow, lead)}.",
+            )
+            else -> Alert(
+                Kind.TRAIN_CHANGED, "Likely train now ${isNow.symbol}",
+                "Was ${describe(was, lead)}. Now ${describe(isNow, lead)}.",
+            )
+        }
     }
 
     private fun restBroken(old: BoardSnapshot, new: BoardSnapshot, now: LocalDateTime): Alert? {

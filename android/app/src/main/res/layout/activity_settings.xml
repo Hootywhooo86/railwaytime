@@ -65,6 +65,12 @@
             android:layout_marginTop="4dp"
             android:text="Notify me when someone jumps ahead of me or my rest is broken" />
 
+        <CheckBox
+            android:id="@+id/set_train_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Notify me when my likely train changes" />
+
         <TextView style="@style/Heading" android:text="CLOCKS" />
 
         <TextView style="@style/Label" android:text="Local time zone (blank = phone's)" />

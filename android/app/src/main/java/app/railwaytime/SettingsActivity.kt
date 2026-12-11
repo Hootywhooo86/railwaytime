@@ -68,6 +68,10 @@ class SettingsActivity : Activity() {
             store.widgetTextStep = store.widgetTextStep + d
             showSize()
 
+        findViewById<android.widget.CheckBox>(R.id.set_train_alerts).apply {
+            isChecked = store.trainAlerts
+            setOnCheckedChangeListener { _, on -> store.trainAlerts = on }
+        }
         // Board alerts: also applies at once. Android 13+ needs notification permission.
         findViewById<android.widget.CheckBox>(R.id.set_alerts).apply {
             isChecked = store.boardAlerts
