@@ -83,6 +83,8 @@ class SettingsActivity : Activity() {
         toggle(R.id.set_rest_up_alerts, { store.restUpAlerts }) { store.restUpAlerts = it }
         toggle(R.id.set_heads_up_alerts, { store.headsUpAlerts }) { store.headsUpAlerts = it }
         toggle(R.id.set_stale_alerts, { store.staleAlerts }) { store.staleAlerts = it }
+        toggle(R.id.set_away_branch, { store.awayBranch }) { store.awayBranch = it; Widget.updateAll(this) }
+        toggle(R.id.set_away_mainline, { store.awayMainline }) { store.awayMainline = it; Widget.updateAll(this) }
         findViewById<Button>(R.id.big_test).setOnClickListener {
             Toast.makeText(this, "Test alert in 10 seconds: try it with the phone locked, and again while using another app", Toast.LENGTH_LONG).show()
             BoardAlerts.sendTest(this)

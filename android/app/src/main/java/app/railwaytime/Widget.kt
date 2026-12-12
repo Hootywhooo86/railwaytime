@@ -37,6 +37,10 @@ data class Summary(
     /** Small lines around the likely train: one before, two after. */
     val trainBefore: String? = null,
     val trainsAfter: List<String> = emptyList(),
+    /** Away from home: "18h 04:30" (and/or 14h), for the location tag. */
+    val awayShort: String? = null,
+    /** Away from home: tie-up and each call-by time, for the app. */
+    val awayLong: String? = null,
     val updated: String,
     val needsAttention: Boolean,
     val prediction: Prediction? = null,
@@ -75,6 +79,18 @@ data class Summary(
                 updatedAt == null || stale
             if (p == null) return Summary(hasBoard = false, updated = updated, needsAttention = attention)
 
+            val cats = store.snapshot()?.cats
+            val away = cats?.let { !Duty.isWorking(it) && app.railwaytime.core.AwayLimits.isAway(it.location) } == true
+            val tieUp = store.tieUpAt.takeIf { it > 0 }?.let { RailClock.boardNow(settings, Instant.ofEpochMilli(it)) }
+            val limits = if (away) app.railwaytime.core.AwayLimits.limits(tieUp, now, store.awayBranch, store.awayMainline) else emptyList()
+            val awayShort = limits.takeIf { it.isNotEmpty() }?.joinToString(" · ") { app.railwaytime.core.AwayLimits.short(it, now) }
+            val awayLong = if (!away) null else if (limits.isEmpty()) {
+                if (store.awayBranch || store.awayMainline) "Away · tie-up time not set — tap to set it" else null
+            } else {
+                "Tied up ${DayTime.clock(tieUp!!)} ${DayTime.dayWord(now, tieUp)} — be called by:\n" +
+                    limits.joinToString("\n") { "  " + app.railwaytime.core.AwayLimits.long(it, now) }
+            }
+
             fun whenSub(t: LocalDateTime) = "${DayTime.dayWord(now, t)} · ${DayTime.until(now, t)}"
             val rest = p.myRestUntil?.takeIf { it.isAfter(now) }
             val next = p.nextBack
@@ -99,8 +115,10 @@ data class Summary(
                         Duty.isWorking(c) -> "WORKING"
                         c.specialStatus != null -> c.specialStatus!!.uppercase()
                         else -> c.location?.uppercase()
-                    }
+                    }?.let { tag -> awayShort?.let { "$tag · $it" } ?: tag }
                 },
+                awayShort = awayShort,
+                awayLong = awayLong,
                 train = mine?.let { "${it.train.symbol} · ${it.train.statusWord} ${DayTime.clock(it.train.planned)}" } ?: "Past the lineup",
                 trainSub = mine?.let {
                     "${DayTime.dayWord(now, it.train.planned)} · Call ${DayTime.clock(it.orderAt)} · ${DayTime.until(now, it.orderAt)}"

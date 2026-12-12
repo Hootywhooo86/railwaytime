@@ -147,6 +147,18 @@
 
         <TextView style="@style/Heading" android:text="BOARD" />
 
+        <TextView style="@style/Label" android:text="Away from home: show when I need to be called by (from tie-up)" />
+        <CheckBox
+            android:id="@+id/set_away_branch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Branch: 18 hours" />
+        <CheckBox
+            android:id="@+id/set_away_mainline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Mainline: 14 hours" />
+
         <TextView style="@style/Label" android:text="Call comes this many minutes before planned" />
         <EditText android:id="@+id/set_call_lead" style="@style/Field" android:inputType="number" />
 

@@ -48,6 +48,7 @@ class MainActivity : Activity() {
                 .show()
         }
         findViewById<Button>(R.id.btn_duty).setOnClickListener { Duty.toggle(this); render() }
+        findViewById<TextView>(R.id.away).setOnClickListener { pickTieUp() }
         findViewById<Button>(R.id.btn_signin).setOnClickListener {
             // CN refusing the in-app browser? Go the quick way instead of a slow, failing sign-in.
             if (Store(this).status == Store.Status.BLOCKED) {
@@ -99,6 +100,20 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** Tie-up time, in railtime like the board: the most recent time with that clock reading. */
+    private fun pickTieUp() {
+        val store = Store(this)
+        val settings = store.settings
+        val now = RailClock.boardNow(settings, Instant.now())
+        val current = store.tieUpAt.takeIf { it > 0 }?.let { RailClock.boardNow(settings, Instant.ofEpochMilli(it)) } ?: now
+        android.app.TimePickerDialog(this, { _, h, min ->
+            val t = app.railwaytime.core.AwayLimits.lastAt(now, h, min)
+            store.tieUpAt = RailClock.boardToInstant(settings, t).toEpochMilli()
+            Widget.updateAll(this)
+            render()
+        }, current.hour, current.minute, true).apply { setTitle("Tied up at (railtime)") }.show()
+    }
+
     private fun render() {
         val store = Store(this)
         val settings = store.settings
@@ -136,6 +151,10 @@ class MainActivity : Activity() {
             "Next off rest: ${s.next} (${s.nextSub})",
         ).joinToString("\n")
         findViewById<TextView>(R.id.train).text = trainTable(s)
+        findViewById<TextView>(R.id.away).apply {
+            visibility = if (s.awayLong != null) View.VISIBLE else View.GONE
+            text = s.awayLong.orEmpty() + if (s.awayShort != null) "\n(tap to change tie-up time)" else ""
+        }
 
         val p = s.prediction
         val snapshot = store.snapshot()

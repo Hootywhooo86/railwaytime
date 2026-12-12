@@ -105,6 +105,14 @@
             <TextView style="@style/Heading" android:text="BOARD" />
             <TextView android:id="@+id/summary" style="@style/Card" />
 
+            <!-- Away from home: tie-up and the 14 h / 18 h call-by times. Tap to set the tie-up. -->
+            <TextView
+                android:id="@+id/away"
+                style="@style/Card"
+                android:layout_marginTop="10dp"
+                android:tag="accent_stroke"
+                android:visibility="gone" />
+
             <TextView style="@style/Heading" android:text="YOUR LIKELY TRAIN (ESTIMATE)" />
             <TextView
                 android:id="@+id/train"

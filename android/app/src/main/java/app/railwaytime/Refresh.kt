@@ -80,7 +80,10 @@ object Duty {
     }
 
     fun set(context: Context, onDuty: Boolean) {
-        Store(context).onDuty = onDuty
+        val store = Store(context)
+        // Coming off duty = tied up: the 14 h / 18 h away-from-home clocks start here.
+        if (store.onDuty && !onDuty) store.tieUpAt = System.currentTimeMillis()
+        store.onDuty = onDuty
         if (onDuty) {
             RefreshScheduler.cancel(context)
             BoardAlerts.Reminder.cancelAll(context)

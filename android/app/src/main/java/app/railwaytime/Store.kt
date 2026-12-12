@@ -162,6 +162,19 @@ class Store(context: Context) {
         get() = prefs.getBoolean("last_next_out", false)
         set(v) = prefs.edit().putBoolean("last_next_out", v).apply()
 
+    /** When you tied up (epoch ms, 0 = unknown): set when you switch to off duty, or by hand. */
+    var tieUpAt: Long
+        get() = prefs.getLong("tie_up_at", 0)
+        set(v) = prefs.edit().putLong("tie_up_at", v).apply()
+
+    /** Away from home: show the 18 h (branch) and/or 14 h (mainline) call-by time. */
+    var awayBranch: Boolean
+        get() = prefs.getBoolean("away_branch", true)
+        set(v) = prefs.edit().putBoolean("away_branch", v).apply()
+    var awayMainline: Boolean
+        get() = prefs.getBoolean("away_mainline", false)
+        set(v) = prefs.edit().putBoolean("away_mainline", v).apply()
+
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?
         get() = prefs.getString("cert_alias", null)
