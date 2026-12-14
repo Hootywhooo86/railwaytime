@@ -213,12 +213,16 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView android:id="@+id/lbl_train" style="@style/WidgetLabel" android:layout_width="0dp" android:layout_weight="1" android:text="LIKELY TRAIN" />
+                <TextView android:id="@+id/lbl_train" style="@style/WidgetLabel" android:layout_width="wrap_content" android:maxLines="1" android:text="LIKELY TRAIN" />
 
-                <!-- CATS location: HOME / AWAY, or WORKING -->
+                <!-- CATS location, one short word: HOME / AWAY / AA, or WORKING. Never squeezes the label. -->
                 <TextView
                     android:id="@+id/v_location"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:ellipsize="end"
+                    android:gravity="end"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="0.15"

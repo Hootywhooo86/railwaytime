@@ -39,3 +39,14 @@ class AwayLimitsTest {
         assertTrue(!AwayLimits.isAway("Home"))
     }
 }
+
+class ShortTagTest {
+    @Test fun tags() {
+        assertEquals("AA", app.railwaytime.shortTag("Alternate Away"))
+        assertEquals("AWAY", app.railwaytime.shortTag("Away"))
+        assertEquals("HOME", app.railwaytime.shortTag("Home"))
+        assertEquals("WORKING", app.railwaytime.shortTag("WORKING"))
+        assertEquals("EXCUSED", app.railwaytime.shortTag("EXCUSED ABSENCE"))
+        assertEquals(null, app.railwaytime.shortTag(" "))
+    }
+}

@@ -18,6 +18,17 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** What the widget and the top of the app show, already formatted. */
+/** Widget tag: one short word. "ALTERNATE AWAY" → "AA", "EXCUSED ABSENCE" → "EXCUSED". */
+fun shortTag(tag: String?): String? {
+    val t = tag?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+    val words = t.split(Regex("\\s+"))
+    return when {
+        t.length <= 8 || words.size == 1 -> t
+        words[0] == "ALTERNATE" -> words.joinToString("") { it.take(1) }
+        else -> words[0]
+    }
+}
+
 data class Summary(
     val hasBoard: Boolean,
     val position: String = "—",
@@ -37,7 +48,7 @@ data class Summary(
     /** Small lines around the likely train: one before, two after. */
     val trainBefore: String? = null,
     val trainsAfter: List<String> = emptyList(),
-    /** Away from home: "18h 04:30" (and/or 14h), for the location tag. */
+    /** Away from home: "18h 04:30" (and/or 14h), for the widget's bottom line. */
     val awayShort: String? = null,
     /** Away from home: tie-up and each call-by time, for the app. */
     val awayLong: String? = null,
@@ -115,7 +126,7 @@ data class Summary(
                         Duty.isWorking(c) -> "WORKING"
                         c.specialStatus != null -> c.specialStatus!!.uppercase()
                         else -> c.location?.uppercase()
-                    }?.let { tag -> awayShort?.let { "$tag · $it" } ?: tag }
+                    }
                 },
                 awayShort = awayShort,
                 awayLong = awayLong,
@@ -252,7 +263,7 @@ object Widget {
         v.setTextViewText(R.id.v_next_sub, s.nextSub)
         v.setTextViewText(R.id.v_train, s.train)
         v.setTextViewText(R.id.v_train_sub, s.trainSub)
-        v.setTextViewText(R.id.v_location, s.location.orEmpty())
+        v.setTextViewText(R.id.v_location, shortTag(s.location).orEmpty())
         v.setTextColor(R.id.v_location, if (s.location == "WORKING") p.accent else p.accent2)
         fun small(id: Int, text: String?) {
             v.setTextViewText(id, text.orEmpty())
@@ -262,7 +273,8 @@ object Widget {
         small(R.id.v_train_next1, s.trainsAfter.getOrNull(0))
         small(R.id.v_train_next2, s.trainsAfter.getOrNull(1))
         v.setTextColor(R.id.v_train, if (s.prediction?.myTrain != null) p.accent else p.ink)
-        v.setTextViewText(R.id.line_updated, s.updated)
+        // Away: the 14 h / 18 h call-by time goes on the bottom line, before "Updated".
+        v.setTextViewText(R.id.line_updated, s.awayShort?.let { "$it  ·  " + s.updated.replace(Regex(" · next [0-9:]+"), "") } ?: s.updated)
         v.setTextColor(R.id.line_updated, if (s.needsAttention) p.alert else p.muted)
         return v
     }
