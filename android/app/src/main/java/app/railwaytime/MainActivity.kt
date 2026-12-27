@@ -65,6 +65,7 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.btn_settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<Button>(R.id.btn_share).setOnClickListener { shareDebug() }
+        findViewById<Button>(R.id.btn_ask_ai).setOnClickListener { askAi() }
         findViewById<Button>(R.id.btn_chrome_update).setOnClickListener { updateFromChrome() }
         findViewById<Button>(R.id.btn_nap).setOnClickListener { startActivity(Intent(this, NapActivity::class.java)) }
         findViewById<Button>(R.id.btn_refresh).setOnClickListener {
@@ -291,6 +292,39 @@ class MainActivity : Activity() {
     }
 
     /** Sign-in steps and the last page text, to send over if something doesn't work. No passwords or cookies. */
+    /**
+     * Hands the board to an AI chat app of your choosing (Share → Claude, ChatGPT…), with the rules
+     * and this app's estimate. Only when you tap it; co-workers' initials are left out.
+     */
+    private fun askAi() {
+        val store = Store(this)
+        val settings = store.settings
+        val snapshot = store.snapshot()?.takeIf { it.isUsable }
+        if (snapshot == null) {
+            android.widget.Toast.makeText(this, "No board yet: refresh or update from Chrome first", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val now = RailClock.boardNow(settings, Instant.now())
+        val lead = settings.callLeadMin.toLong()
+        val p = app.railwaytime.core.Predictor.predict(snapshot, now, lead)
+        val away = Summary.build(this).awayLong?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+        val text = app.railwaytime.core.AiBrief.build(snapshot, p, now, lead, away)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Ask AI about my board")
+            .setMessage("This shares your board (positions, statuses, times and the pool lineup, without co-workers' initials) with the app you pick next. Check that sharing CN board info with an AI service is OK with CN's rules.")
+            .setPositiveButton("Share") { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Ask which AI?"))
+            }
+            .setNeutralButton("Copy") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Board for AI", text))
+                store.lastClipHash = text.hashCode() // don't re-import our own copy
+                android.widget.Toast.makeText(this, "Copied: paste it into your AI chat", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun shareDebug() {
         val store = Store(this)
         val text = buildString {
