@@ -113,7 +113,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView style="@style/Heading" android:text="YOUR LIKELY TRAIN" />
+            <TextView android:id="@+id/train_heading" style="@style/Heading" android:text="YOUR LIKELY TRAIN" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

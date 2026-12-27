@@ -15,8 +15,10 @@ object Reminders {
         return Due(
             key = "${t.label}@${mine.orderAt}",
             at = mine.orderAt.minusMinutes(headsUpMin),
-            title = "Likely call ${DayTime.until(now, mine.orderAt)}: ${t.symbol}",
-            body = "${t.symbol} · ${t.statusWord} ${DayTime.clock(t.planned)} · Call ${DayTime.clock(mine.orderAt)}. Time for a nap or to get ready.",
+            // The clock time, not "in 1 h": still right whenever you look at it.
+            title = (if (mine.sure) "Your call" else "Likely call") + " ${DayTime.clock(mine.orderAt)}: ${t.symbol}",
+            body = "${t.symbol} · ${t.statusWord} ${DayTime.clock(t.planned)} · Call ${DayTime.clock(mine.orderAt)}." +
+                (if (mine.sure) " You're the only one available for it." else "") + " Time for a nap or to get ready.",
         )
     }
 
@@ -38,7 +40,7 @@ object Reminders {
     fun isNextOut(p: Prediction): Boolean = p.assignments.firstOrNull()?.isMe == true
 
     fun nextOutBody(p: Prediction): String = p.myTrain?.let {
-        "Nobody available ahead of you. ${it.train.symbol} · Plan ${DayTime.clock(it.train.planned)} · Call ${DayTime.clock(it.orderAt)}."
+        "Nobody ahead of you can take the next train. ${it.train.symbol} · Plan ${DayTime.clock(it.train.planned)} · Call ${DayTime.clock(it.orderAt)}."
     } ?: "Nobody available ahead of you."
 
     /** Board older than [staleMin] while off duty: alerts can't fire without fresh boards. */

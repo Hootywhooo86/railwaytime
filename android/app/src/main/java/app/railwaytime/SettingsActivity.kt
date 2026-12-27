@@ -158,6 +158,7 @@ class SettingsActivity : Activity() {
         Themer.apply(this)
         showBigStatus()
         handler.post(liveTick)
+        if (Store(this).liveOn) LiveBoard.sync(this) // also brings back whether your AI has read it
     }
 
     override fun onPause() {
@@ -180,7 +181,11 @@ class SettingsActivity : Activity() {
         findViewById<android.widget.CheckBox>(R.id.live_toggle).isChecked = store.liveOn
         findViewById<View>(R.id.live_actions).visibility = if (store.liveOn) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.live_status).apply {
-            text = store.liveStatus.orEmpty()
+            val read = store.liveReadAt.takeIf { it > 0 }?.let {
+                val t = java.time.Instant.ofEpochMilli(it)
+                "Your AI last read it at ${app.railwaytime.core.DayTime.clock(app.railwaytime.core.RailClock.railNow(store.settings, t))} railtime"
+            } ?: "No AI has opened the link yet"
+            text = store.liveStatus.orEmpty() + if (store.liveOn) "\n$read" else ""
             visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
     }
@@ -193,6 +198,13 @@ class SettingsActivity : Activity() {
             showLive()
         }
         findViewById<Button>(R.id.live_muse).setOnClickListener { copyLive(LiveBoard.museMessage(store), "Copied: paste it into Muse") }
+        findViewById<Button>(R.id.live_send).setOnClickListener {
+            LiveBoard.museMessage(store)?.let {
+                startActivity(android.content.Intent.createChooser(
+                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, it), "Pick Muse",
+                ))
+            }
+        }
         findViewById<Button>(R.id.live_link).setOnClickListener { copyLive(LiveBoard.link(store), "Link copied") }
         findViewById<Button>(R.id.live_new).setOnClickListener {
             LiveBoard.turnOn(this)

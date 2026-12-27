@@ -111,6 +111,7 @@ object RefreshScheduler {
     const val KEY_MANUAL = "manual"
     private const val WORK = "refresh"
     private const val WATCHDOG = "refresh-watchdog"
+    private const val BACKUP = "refresh-backup"
 
     private fun pending(context: Context, action: String, flags: Int = PendingIntent.FLAG_UPDATE_CURRENT) = PendingIntent.getBroadcast(
         context, action.hashCode(),
@@ -136,6 +137,7 @@ object RefreshScheduler {
             }
             store.nextRefreshAt = System.currentTimeMillis() + every
             startWatchdog(context)
+            startBackup(context, every)
         }
         scheduleClockSwitch(context)
     }
@@ -162,6 +164,12 @@ object RefreshScheduler {
         }
     }
 
+    /** If Android holds the alarm back, this catches it a minute and a half later (phone awake). */
+    private fun startBackup(context: Context, every: Long) {
+        val request = OneTimeWorkRequestBuilder<WatchdogWorker>().setInitialDelay(every + 90_000, TimeUnit.MILLISECONDS).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(BACKUP, ExistingWorkPolicy.REPLACE, request)
+    }
+
     private fun startWatchdog(context: Context) {
         val request = PeriodicWorkRequestBuilder<WatchdogWorker>(15, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WATCHDOG, ExistingPeriodicWorkPolicy.KEEP, request)
@@ -172,6 +180,7 @@ object RefreshScheduler {
         Store(context).nextRefreshAt = 0
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
         WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG)
+        WorkManager.getInstance(context).cancelUniqueWork(BACKUP)
     }
 
     /** [manual]: you asked for it (widget or app), so it also runs while signed out. */

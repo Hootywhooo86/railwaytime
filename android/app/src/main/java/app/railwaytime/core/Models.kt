@@ -34,6 +34,12 @@ data class BoardEntry(
 ) {
     /** A0 (zero) or AO (letter) both mean available. */
     val available: Boolean get() = offStatus == "A0" || offStatus == "AO"
+
+    /** On the board, but its status couldn't be read: never assumed free or not free. */
+    val unknown: Boolean get() = offStatus == "?"
+
+    /** "R W" and "RW" are the same person. */
+    val key: String get() = init.replace(" ", "").uppercase()
 }
 
 /** One line of "My Pool Lineup", e.g. "U76151 18   Planned 18 18:30". */
@@ -44,6 +50,7 @@ data class PoolTrain(
     val planned: LocalDateTime,
 ) {
     val label: String get() = "%s %02d".format(symbol, originDay)
+    val isOrdered: Boolean get() = status.equals("ordered", ignoreCase = true)
 
     /** IVRM's word for the time, shortened to fit: "Plan" (Planned) or "Ord" (Ordered, time is set). */
     val statusWord: String get() = when (status.lowercase()) {
@@ -57,6 +64,8 @@ data class BoardSnapshot(
     val cats: CatsInfo,
     val board: List<BoardEntry>,
     val trains: List<PoolTrain>,
+    /** Trains seen turning Ordered, and when (see [OrderWatch]). */
+    val justOrdered: Map<String, LocalDateTime> = emptyMap(),
 ) {
     val isUsable: Boolean get() = cats.boardPosition != null || board.isNotEmpty() || trains.isNotEmpty()
 }

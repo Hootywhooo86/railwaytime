@@ -165,6 +165,7 @@ class MainActivity : Activity() {
         put(R.id.t_rest_sub, s.restSub + (s.status?.let { "\n$it" } ?: ""))
         put(R.id.t_next, s.next.replace(" · ", " "))
         put(R.id.t_next_sub, s.nextSub)
+        put(R.id.train_heading, if (s.prediction?.myTrain?.sure == true) "YOUR TRAIN" else "YOUR LIKELY TRAIN")
         put(R.id.train_name, s.prediction?.myTrain?.train?.symbol ?: s.train)
         put(R.id.train_call, s.trainSub)
         findViewById<TextView>(R.id.train).apply {

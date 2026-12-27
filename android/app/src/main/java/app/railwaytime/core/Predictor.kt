@@ -12,6 +12,8 @@ data class Assignment(
     val who: String?,
     val pos: Int?,
     val isMe: Boolean = false,
+    /** Yours, ordered, and nobody ahead of you could take it: that call is coming to you. */
+    val sure: Boolean = false,
 )
 
 data class Prediction(
@@ -49,7 +51,8 @@ data class Prediction(
  *  - ** (on its own): spare turn — a spare works it, so it goes out ahead of you, starting now.
  *    "** HT" is still HT: a hold turn.
  *  - You: off rest at "Rest until"; a train that comes up before that passes you.
- * Trains whose order time has already passed are treated as already crewed.
+ * Trains whose call time has passed count as already crewed, unless they were only just ordered
+ * (see [OrderWatch]): those are being called right now.
  */
 object Predictor {
     private class Candidate(val label: String, val pos: Int?, val freeAt: LocalDateTime?, val isMe: Boolean) {
@@ -71,15 +74,23 @@ object Predictor {
         }.toMutableList()
         queue += Candidate("YOU", myPos, maxOf(now, myRest ?: now), isMe = true)
 
+        val everyoneAhead = queue.filter { !it.isMe }
+
+        fun uncrewed(t: PoolTrain) = !t.planned.minusMinutes(callLeadMinutes).isBefore(now) ||
+            OrderWatch.isOpen(t, snapshot.justOrdered, now, callLeadMinutes)
+
         val assignments = mutableListOf<Assignment>()
         var mine: Assignment? = null
         for (train in snapshot.trains.sortedBy { it.planned }) {
             val orderAt = train.planned.minusMinutes(callLeadMinutes)
             // Its call time has passed: already crewed. ("Ordered" on IVRM only means the train's
             // time is set; the crew still isn't called until 2 h before, so that alone doesn't count.)
-            if (orderAt.isBefore(now)) continue
-            val c = queue.firstOrNull { it.freeBy(orderAt) }
-            val a = Assignment(train, orderAt, c?.label, c?.pos, c?.isMe == true)
+            if (!uncrewed(train)) continue
+            val callAt = maxOf(orderAt, now)
+            val c = queue.firstOrNull { it.freeBy(callAt) }
+            val sure = c?.isMe == true && train.isOrdered && myPos != null && snapshot.cats.specialStatus == null &&
+                everyoneAhead.none { it.freeBy(callAt) } && ahead.none { it.unknown }
+            val a = Assignment(train, orderAt, c?.label, c?.pos, c?.isMe == true, sure)
             assignments += a
             if (c == null) continue
             queue.remove(c)
@@ -96,7 +107,7 @@ object Predictor {
         }.minByOrNull { it.second }
 
         // Neighbours of your train among the trains not yet called, in planned order.
-        val open = snapshot.trains.sortedBy { it.planned }.filter { !it.planned.minusMinutes(callLeadMinutes).isBefore(now) }
+        val open = snapshot.trains.sortedBy { it.planned }.filter(::uncrewed)
         val mineAt = mine?.let { m -> open.indexOfFirst { it == m.train } } ?: -1
 
         return Prediction(
@@ -105,7 +116,7 @@ object Predictor {
             myPosition = myPos,
             ahead = ahead,
             availableAhead = ahead.count { !it.spare && it.available },
-            heldAhead = ahead.count { !it.spare && !it.available && (it.returnAt == null || it.returnAt.isAfter(now)) },
+            heldAhead = ahead.count { !it.spare && !it.available && !it.unknown && (it.returnAt == null || it.returnAt.isAfter(now)) },
             spareAhead = ahead.count { it.spare },
             nextBack = nextOff?.first,
             nextBackAt = nextOff?.second,

@@ -25,7 +25,9 @@ object AiBrief {
         appendLine("RULES")
         appendLine("- Times are railtime, written DD HH:MM. ${if (live) "\"Right now\"" else "Right now it"} is ${DayTime.format(now)}.")
         boardReadAt?.let { appendLine("- The board was last read from CN at ${DayTime.format(it)}.") }
-        appendLine("- A crew is called ${callLeadMin / 60.0} h before a train's planned time (\"Call\"). \"Ordered\" only means the train's time is set, not that it's crewed. A train whose call time has passed counts as already crewed.")
+        appendLine("- A crew is called ${callLeadMin / 60.0} h before a train's planned time (\"Call\"). \"Ordered\" only means the train's time is set, not that it's crewed. A train whose call time has passed counts as already crewed, unless it's marked JUST ORDERED: that one is being called right now, and goes to the first free turn.")
+        appendLine("- An Ordered train that only I am free for is mine, not just likely.")
+        if (p.ahead.any { it.unknown }) appendLine("- Off status \"?\": the app couldn't read it, so that turn may or may not go before me.")
         appendLine("- Trains go to the board in position order, top first, to the first turn that's free at the call time.")
         appendLine("- A0: available (but not before any time in its Rest column).")
         appendLine("- HT (also shown \"** HT\"): hold turn. Keeps its spot, can't go before its Return time; trains can pass it meanwhile.")
@@ -52,7 +54,8 @@ object AiBrief {
         appendLine("POOL LINEUP (in planned order)")
         if (s.trains.isEmpty()) appendLine("- no trains listed")
         s.trains.sortedBy { it.planned }.forEach { t ->
-            appendLine("- ${t.label} · ${t.status} ${DayTime.format(t.planned)} · call ${DayTime.format(t.planned.minusMinutes(callLeadMin))}")
+            appendLine("- ${t.label} · ${t.status} ${DayTime.format(t.planned)} · call ${DayTime.format(t.planned.minusMinutes(callLeadMin))}" +
+                if (OrderWatch.isOpen(t, s.justOrdered, now, callLeadMin)) " · JUST ORDERED" else "")
         }
         appendLine()
         appendLine("THE APP'S ESTIMATE")
@@ -65,7 +68,7 @@ object AiBrief {
             appendLine("- ${a.train.label} (call ${DayTime.clock(a.orderAt)}) → $who")
         }
         appendLine(
-            p.myTrain?.let { "Likely mine: ${it.train.label}, call ${DayTime.format(it.orderAt)}." }
+            p.myTrain?.let { (if (it.sure) "Mine (ordered, and nobody ahead can take it)" else "Likely mine") + ": ${it.train.label}, call ${DayTime.format(it.orderAt)}." }
                 ?: "None of these reach me: ${p.trainsBeyondLineup} more train(s) needed.",
         )
     }

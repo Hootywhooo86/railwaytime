@@ -115,6 +115,7 @@ data class Summary(
                     "${p.availableAhead} A0",
                     p.heldAhead.takeIf { it > 0 }?.let { "$it HT" },
                     p.spareAhead.takeIf { it > 0 }?.let { "$it spare" },
+                    p.ahead.count { it.unknown }.takeIf { it > 0 }?.let { "$it ?" },
                 ).joinToString(" · "),
                 beforeYou = if (mine != null) p.goBeforeYou.toString() else "${p.goBeforeYou}+",
                 rest = rest?.let { DayTime.clock(it) } ?: "Rested",
@@ -276,7 +277,7 @@ object Widget {
         label(R.id.lbl_before, "BEFORE YOU")
         label(R.id.lbl_rest, "YOUR REST")
         label(R.id.lbl_next, "NEXT OFF REST")
-        label(R.id.lbl_train, "LIKELY TRAIN")
+        label(R.id.lbl_train, if (s.prediction?.myTrain?.sure == true) "YOUR TRAIN" else "LIKELY TRAIN")
         value(R.id.v_position, s.position, 20f)
         sub(R.id.sub_pos, "on board")
         value(R.id.v_ahead, s.ahead, 20f)

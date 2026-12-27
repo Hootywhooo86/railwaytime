@@ -11,14 +11,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import app.railwaytime.core.BoardParser
 import app.railwaytime.core.BoardWatch
 import app.railwaytime.core.DayTime
 import app.railwaytime.core.Predictor
 import app.railwaytime.core.RailClock
 import app.railwaytime.core.Reminders
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -35,22 +33,28 @@ object BoardAlerts {
 
     fun save(context: Context, text: String, url: String?) {
         val store = Store(context)
+        val old = store.snapshot()
         val before = store.pageText
         store.saveBoard(text, url)
         Duty.checkWorking(context)
         context.getSystemService(NotificationManager::class.java).cancel(ID_STALE) // fresh board now
         val now = RailClock.boardNow(store.settings, Instant.now())
         val lead = store.settings.callLeadMin.toLong()
-        val today = LocalDate.now()
-        val new = BoardParser.parse(text, today)
+        val new = store.snapshot()!!
+        val alerts = mutableListOf<Pending>()
 
-        if (before != null && before != text) {
-            val old = BoardParser.parse(before, today)
+        if (old != null && before != text) {
             if (old.isUsable && new.isUsable) {
                 BoardWatch.compare(old, new, now, lead).forEach { a ->
                     store.log("alert: ${a.title} — ${a.body}")
-                    val wanted = if (a.kind == BoardWatch.Kind.TRAIN_CHANGED) store.trainAlerts else store.boardAlerts
-                    if (wanted) post(context, 100 + a.kind.ordinal, a.title, a.body)
+                    val aboutTrain = a.kind == BoardWatch.Kind.TRAIN_CHANGED || a.kind == BoardWatch.Kind.ORDERED
+                    val rank = when (a.kind) {
+                        BoardWatch.Kind.ORDERED -> 0
+                        BoardWatch.Kind.REST_BROKEN -> 1
+                        BoardWatch.Kind.JUMPED_AHEAD -> 2
+                        BoardWatch.Kind.TRAIN_CHANGED -> 4
+                    }
+                    if (if (aboutTrain) store.trainAlerts else store.boardAlerts) alerts += Pending(rank, 100 + a.kind.ordinal, a.title, a.body)
                 }
             }
         }
@@ -59,15 +63,27 @@ object BoardAlerts {
         if (new.cats.boardPosition != null && !Duty.isWorking(new.cats)) {
             val p = Predictor.predict(new, now, lead)
             val next = Reminders.isNextOut(p)
-            if (next && !store.lastNextOut && store.nextOutAlerts) {
+            val ordered = alerts.any { it.rank == 0 }
+            if (next && !store.lastNextOut && store.nextOutAlerts && !ordered) { // "ordered" already says it
                 store.log("alert: you're next out")
-                post(context, ID_NEXT_OUT, "You're next out", Reminders.nextOutBody(p))
+                alerts += Pending(3, ID_NEXT_OUT, "You're next out", Reminders.nextOutBody(p))
             }
+            // The call heads-up would only repeat an order alert going out this minute.
+            Reminders.headsUp(p, now, store.headsUpMin.toLong())?.let { if (ordered && !it.at.isAfter(now)) store.sentHeadsUp = it.key }
             store.lastNextOut = next
+        }
+        // Several at once: the one that matters most fills the screen and carries the others with it.
+        alerts.sortedBy { it.rank }.let { list ->
+            list.drop(1).forEach { post(context, it.id, it.title, it.body, big = false) }
+            list.firstOrNull()?.let { top ->
+                post(context, top.id, top.title, (listOf(top.body) + list.drop(1).map { "${it.title}. ${it.body}" }).joinToString("\n\n"))
+            }
         }
         Reminder.arm(context)
         LiveBoard.sync(context)
     }
+
+    private class Pending(val rank: Int, val id: Int, val title: String, val body: String)
 
     /** Shown only off duty, and only with notification permission. */
     /** [big]: also fill the screen (over the lock screen) when the phone is locked or asleep. */
@@ -186,6 +202,7 @@ object BoardAlerts {
     object Reminder {
         const val ACTION = "app.railwaytime.REMINDER"
         private const val EARLY_OK_MS = 2 * 60_000L
+        private const val OLD_BOARD_MS = 30 * 60_000L
 
         private fun pending(context: Context, kind: String) = PendingIntent.getBroadcast(
             context, kind.hashCode(),
@@ -235,9 +252,12 @@ object BoardAlerts {
             val at = RailClock.boardToInstant(store.settings, due.at).toEpochMilli()
             if (at > System.currentTimeMillis() + EARLY_OK_MS) { arm(context); return } // moved later
             store.log("reminder: ${due.title}")
+            // Worked out from the last board read: say so when that's not a recent one.
+            val old = System.currentTimeMillis() - store.fetchedAt > OLD_BOARD_MS
+            val body = due.body + if (old) " (Board last read ${DayTime.clock(RailClock.railNow(store.settings, Instant.ofEpochMilli(store.fetchedAt)))} railtime, so check it.)" else ""
             when (kind) {
-                "heads_up" -> { store.sentHeadsUp = due.key; post(context, ID_HEADS_UP, due.title, due.body, napButton = true) }
-                "rest_up" -> { store.sentRestUp = due.key; post(context, ID_REST_UP, due.title, due.body) }
+                "heads_up" -> { store.sentHeadsUp = due.key; post(context, ID_HEADS_UP, due.title, body, napButton = true) }
+                "rest_up" -> { store.sentRestUp = due.key; post(context, ID_REST_UP, due.title, body) }
             }
         }
 

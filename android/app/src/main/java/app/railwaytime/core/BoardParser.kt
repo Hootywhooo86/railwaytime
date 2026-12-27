@@ -28,6 +28,7 @@ object BoardParser {
     private val POS = Regex("""^\d{1,3}$""")
     /** Off St: a code ("A0", "HT"), possibly after "**", or "**" on its own (a spare turn). */
     private val STATUS = Regex("""^(\*{1,2})?\s*([A-Z][A-Z0-9]{1,3})?$""")
+    private val INITIALS = Regex("""^[A-Z](?: ?[A-Z]){1,3}$""")
     private const val DT = DayTime.PATTERN_SRC
 
     /**
@@ -150,18 +151,24 @@ object BoardParser {
     /** Cells after the position: initials, then rest time, status and return time in that order. */
     private fun rowFromCells(cells: List<String>, ref: LocalDate): BoardEntry? {
         val pos = cells[0].toInt()
-        val init = cells.getOrNull(1)?.takeUnless { DayTime.matches(it) }?.uppercase() ?: return null
+        val named = cells.getOrNull(1)?.takeUnless { DayTime.matches(it) || it.startsWith("*") || it.uppercase() == "A0" }
+        val init = named?.uppercase() ?: "?"
         var rest: String? = null
         var status: String? = null
         var ret: String? = null
-        for (c in cells.drop(2)) {
+        for (c in cells.drop(if (named != null) 2 else 1)) {
             when {
                 status == null && STATUS.matches(c) -> status = c
                 DayTime.matches(c) && status == null -> rest = c
                 DayTime.matches(c) -> ret = c
             }
         }
-        return entry(pos, init, rest, status ?: return null, ret, ref)
+        if (status == null) {
+            // Somebody is there but the status can't be read: keep the turn rather than lose it.
+            if (named == null || !INITIALS.matches(named)) return null
+            return BoardEntry(pos, init, DayTime.parse(rest, ref), "?", spare = false, returnAt = null)
+        }
+        return entry(pos, init, rest, status, ret, ref)
     }
 
     private fun rowFromLine(m: MatchResult, ref: LocalDate): BoardEntry? {

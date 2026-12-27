@@ -4,6 +4,9 @@ import android.content.Context
 import app.railwaytime.core.AppSettings
 import app.railwaytime.core.BoardParser
 import app.railwaytime.core.BoardSnapshot
+import app.railwaytime.core.OrderWatch
+import app.railwaytime.core.RailClock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -34,7 +37,14 @@ class Store(context: Context) {
 
     fun saveBoard(text: String, url: String?) {
         val now = System.currentTimeMillis()
+        val s = settings
+        fun boardTime(ms: Long) = RailClock.boardNow(s, Instant.ofEpochMilli(ms))
+        val open = OrderWatch.update(
+            snapshot(), fetchedAt.takeIf { it > 0 }?.let(::boardTime),
+            BoardParser.parse(text, LocalDate.now()), boardTime(now), s.callLeadMin.toLong(),
+        )
         val edit = prefs.edit()
+            .putString("just_ordered", open.entries.joinToString("\n") { "${it.key}=${it.value}" })
         if (url != null && url.startsWith("http")) edit.putString("board_url", url)
         edit
             .putString("page_text", text)
@@ -191,12 +201,21 @@ class Store(context: Context) {
         get() = prefs.getString("live_status", null)
         set(v) = prefs.edit().putString("live_status", v).apply()
 
+    /** When an AI last read the board through the link (epoch ms, 0 = not yet). */
+    var liveReadAt: Long
+        get() = prefs.getLong("live_read_at", 0)
+        set(v) = prefs.edit().putLong("live_read_at", v).apply()
+
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?
         get() = prefs.getString("cert_alias", null)
         set(v) = prefs.edit().putString("cert_alias", v).apply()
 
-    fun snapshot(): BoardSnapshot? = pageText?.let { BoardParser.parse(it, LocalDate.now()) }
+    fun snapshot(): BoardSnapshot? = pageText?.let { BoardParser.parse(it, LocalDate.now()).copy(justOrdered = justOrdered) }
+
+    private val justOrdered: Map<String, LocalDateTime>
+        get() = prefs.getString("just_ordered", "")!!.lines().filter { '=' in it }
+            .associate { it.substringBefore('=') to LocalDateTime.parse(it.substringAfter('=')) }
 
     var settings: AppSettings
         get() {
@@ -210,7 +229,7 @@ class Store(context: Context) {
                 offsetAfterMin = prefs.getInt("offset_after", d.offsetAfterMin),
                 boardInRailtime = prefs.getBoolean("board_in_railtime", d.boardInRailtime),
                 callLeadMin = prefs.getInt("call_lead", d.callLeadMin),
-                refreshMin = prefs.getInt("refresh_min_v2", d.refreshMin),
+                refreshMin = prefs.getInt("refresh_min_v3", d.refreshMin),
                 ivrmUrl = prefs.getString("ivrm_url", d.ivrmUrl)!!,
                 sharepointUrl = prefs.getString("sharepoint_url", d.sharepointUrl)!!,
             )
@@ -223,7 +242,7 @@ class Store(context: Context) {
                 .putInt("offset_after", s.offsetAfterMin)
                 .putBoolean("board_in_railtime", s.boardInRailtime)
                 .putInt("call_lead", s.callLeadMin)
-                .putInt("refresh_min_v2", s.refreshMin)
+                .putInt("refresh_min_v3", s.refreshMin)
                 .putString("ivrm_url", s.ivrmUrl)
                 .putString("sharepoint_url", s.sharepointUrl)
                 .apply()

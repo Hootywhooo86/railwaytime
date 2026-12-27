@@ -44,11 +44,11 @@ object LiveBoard {
 
     /** Ready to paste into Muse, which builds its connector from a chat message. */
     fun museMessage(store: Store): String? = link(store)?.let {
-        "Build me a custom connector called \"My Crew Board\". It's a remote MCP server over streamable HTTP, " +
-            "read-only, with no other sign-in:\n\n$it\n\n" +
-            "The link itself is the secret, so keep it private. It has one tool, get_my_crew_board. " +
-            "Save it as a skill, and use it fresh every time I ask what I'll be working or when I'll be called. " +
-            "Then try it now and tell me which train I'm likely to get."
+        "Open this web page and read it. It's my live crew board: plain text, read-only, no sign-in needed.\n\n$it\n\n" +
+            "Tell me which train I'm likely to get and when I'd be called. Then save this as a skill called \"My Crew Board\": " +
+            "every time I ask what I'll be working or when I'll be called, open that same link again first, because the page changes every few minutes. " +
+            "Keep the link private.\n\n" +
+            "(If you'd rather build a connector, the same link is also a remote MCP server over streamable HTTP with no authentication. Its one tool is get_my_crew_board.)"
     }
 
     /** Registers this phone with a pairing code. Call off the main thread. */
@@ -61,6 +61,7 @@ object LiveBoard {
     fun turnOn(context: Context) {
         val store = Store(context)
         store.liveReadKey = newKey()
+        store.liveReadAt = 0
         store.liveOn = true
         store.liveStatus = "Connecting…"
         sync(context)
@@ -109,13 +110,15 @@ object LiveBoard {
         val key = store.livePhoneKey ?: return
         val read = store.liveReadKey
         if (store.liveOn && read != null) {
-            call("PUT", "board", key, JSONObject().put("read_key", read).put("brief", brief(context).take(20_000)))
+            val reply = call("PUT", "board", key, JSONObject().put("read_key", read).put("brief", brief(context).take(20_000)))
+            // When an AI last opened the link, so you can see whether yours really is connected.
+            store.liveReadAt = runCatching { Instant.parse(reply.getString("last_read")).toEpochMilli() }.getOrDefault(0)
         } else {
             call("DELETE", "board", key, null)
         }
     }
 
-    private fun call(method: String, path: String, key: String, body: JSONObject?) {
+    private fun call(method: String, path: String, key: String, body: JSONObject?): JSONObject {
         val c = URL("$SERVER/$path").openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
@@ -132,6 +135,7 @@ object LiveBoard {
                 val why = runCatching { JSONObject(c.errorStream.bufferedReader().readText()).getString("error") }.getOrNull()
                 throw Refused(code, why ?: "server said $code")
             }
+            return JSONObject(c.inputStream.bufferedReader().readText())
         } finally {
             c.disconnect()
         }

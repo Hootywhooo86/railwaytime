@@ -13,6 +13,7 @@ create table if not exists public.crew_board_codes (
   uses_left int not null default 1 check (uses_left >= 0),
   created_at timestamptz not null default now()
 );
+alter table public.crew_boards add column if not exists last_read_at timestamptz; -- when an AI last opened the link
 alter table public.crew_boards enable row level security;
 alter table public.crew_board_codes enable row level security;
 revoke all on public.crew_boards, public.crew_board_codes from anon, authenticated;

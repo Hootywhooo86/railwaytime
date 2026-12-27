@@ -5,7 +5,8 @@
 //   PUT    /crew-board/board       phone key + {read_key, brief}  replaces the board
 //   DELETE /crew-board/board       phone key                      wipes it and kills the AI link
 //   POST   /crew-board/mcp/<key>   the AI link (or /mcp with Authorization: Bearer <key>)
-//   GET    /crew-board/text/<key>  the same board as plain text
+//   GET    /crew-board/mcp/<key>   the same board as a plain page, for an AI that just opens links
+//                                  (/text/<key> too)
 //
 // Deployed with "Verify JWT" off: every route checks its own key. Database: supabase/crew-board.sql.
 const SB = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
@@ -66,22 +67,27 @@ async function phone(req: Request, route: string) {
   }
   if (req.method === "PUT" && route === "board") {
     if (!validKey(body.read_key) || typeof body.brief !== "string" || body.brief.length > 20_000) return fail(400, "read_key and brief needed");
+    const link = await sha256(body.read_key);
+    // A new link hasn't been read by anyone yet.
+    await db(`crew_boards?write_hash=eq.${me}&or=(read_hash.is.null,read_hash.neq.${link})`, { method: "PATCH", body: JSON.stringify({ last_read_at: null }) });
     const rows = await db(`crew_boards?write_hash=eq.${me}`, {
       method: "PATCH",
-      body: JSON.stringify({ read_hash: await sha256(body.read_key), brief: body.brief, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ read_hash: link, brief: body.brief, updated_at: new Date().toISOString() }),
     });
-    return rows?.length ? json({ ok: true }) : fail(401, "this phone isn't paired");
+    return rows?.length ? json({ ok: true, last_read: rows[0].last_read_at ? new Date(rows[0].last_read_at).toISOString() : null }) : fail(401, "this phone isn't paired");
   }
   return fail(405, "not allowed");
 }
 
 // ---------- the AI ----------
 
-async function board(key: string): Promise<string | null> {
+async function board(key: string, reading = false): Promise<string | null> {
   if (!validKey(key)) return null;
-  const rows = await db(`crew_boards?read_hash=eq.${await sha256(key)}&select=brief,updated_at`);
-  const row = rows?.[0];
+  const mine = `crew_boards?read_hash=eq.${await sha256(key)}`;
+  const row = (await db(`${mine}&select=brief,updated_at`))?.[0];
   if (!row?.brief) return null;
+  // Lets the phone show that the AI really is connected.
+  if (reading) await db(mine, { method: "PATCH", body: JSON.stringify({ last_read_at: new Date().toISOString() }) }).catch(() => {});
   const min = Math.max(0, Math.round((Date.now() - Date.parse(row.updated_at)) / 60_000));
   const age = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
   return `The phone sent this ${age} ago. Railtime now = the "right now" time below + ${age}.` +
@@ -120,7 +126,7 @@ async function rpc(m: Rpc, key: string) {
       return ok({ tools: [TOOL] });
     case "tools/call": {
       if (m.params?.name !== TOOL.name) return err(-32602, "Unknown tool");
-      const text = await board(key);
+      const text = await board(key, true);
       return ok(text ? { content: [{ type: "text", text }] } : { isError: true, content: [{ type: "text", text: "The connection was just turned off on the phone." }] });
     }
     default:
@@ -128,7 +134,17 @@ async function rpc(m: Rpc, key: string) {
   }
 }
 
+async function page(req: Request, key: string) {
+  const text = await board(key, req.method === "GET");
+  return text
+    ? new Response(req.method === "HEAD" ? null : text, { headers: { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" } })
+    : fail(404, "This link is off or was replaced. Copy a new one from When Do I Work → Settings.");
+}
+
 async function mcp(req: Request, key: string) {
+  // An MCP client asking for an event stream gets 405 (there isn't one); anything else is opening the link.
+  const stream = (req.headers.get("Accept") ?? "").includes("text/event-stream");
+  if (key && !stream && (req.method === "GET" || req.method === "HEAD")) return await page(req, key);
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...HEADERS, Allow: "POST" } });
   if ((await board(key)) === null) return fail(key ? 404 : 401, "This link is off or was replaced. Copy a new one from When Do I Work → Settings.");
   const raw = await req.text();
@@ -154,12 +170,7 @@ Deno.serve(async (req: Request) => {
     const [route = "", key = ""] = parts.slice(parts.indexOf("crew-board") + 1);
     if (route === "pair" || route === "board") return await phone(req, route);
     if (route === "mcp") return await mcp(req, key || bearer(req));
-    if (route === "text" && req.method === "GET") {
-      const text = await board(key);
-      return text
-        ? new Response(text, { headers: { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" } })
-        : fail(404, "This link is off or was replaced.");
-    }
+    if (route === "text" && (req.method === "GET" || req.method === "HEAD")) return await page(req, key);
     return fail(404, "not found");
   } catch (e) {
     console.error(e instanceof Error ? e.message : e);
