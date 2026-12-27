@@ -78,7 +78,7 @@ data class Summary(
             val stale = store.fetchedAt > 0 && System.currentTimeMillis() - store.fetchedAt > STALE_MS
             val updated = if (store.refreshing) "Refreshing…" else when (store.status) {
                 Store.Status.SIGN_IN -> "IVRM visit expired · refresh"
-                Store.Status.BLOCKED -> "CN blocking app access · update via Chrome"
+                Store.Status.BLOCKED -> "CN refused · open app to sign in"
                 Store.Status.ERROR -> "Couldn't refresh · last ${updatedAt ?: "never"}"
                 else -> if (updatedAt == null) "Not loaded yet" else "Updated $updatedAt" + if (stale) " · old" else ""
             } + if (store.refreshing) "" else {

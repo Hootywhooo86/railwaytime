@@ -260,7 +260,7 @@ object Refresher {
                     store.log("refresh failed: ${r.reason}")
                 }
                 IvrmFetcher.Result.Blocked -> {
-                    store.setStatus(Store.Status.BLOCKED, "IVRM refused the app's browser (403) — CN only lets approved browsers like Chrome in. Use UPDATE FROM CHROME.")
+                    store.setStatus(Store.Status.BLOCKED, "CN refused the page (HTTP 403). Open SIGN IN and sign in fresh. If CN still refuses, use UPDATE FROM CHROME.")
                     store.log("refresh: IVRM answered 403 (blocked) — pausing automatic refresh")
                 }
             }
@@ -390,6 +390,7 @@ object IvrmFetcher {
             // Short wait: when the saved IVRM visit has expired the page just hangs.
             val direct = browse(context, boardUrl, followMobileCrew = false, timeoutMs = 15_000)
             if (direct !is Result.Failed && direct != Result.Blocked) return direct
+            if (direct == Result.Blocked && !manual) return direct // refused: say so, and leave CN alone for a while
             val why = if (direct is Result.Failed) direct.reason else "IVRM answered 403"
             if (!manual) {
                 store.log("refresh: IVRM page didn't show the board ($why) — tap ⟳ to start a fresh visit")

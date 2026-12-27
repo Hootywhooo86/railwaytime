@@ -77,6 +77,7 @@ class IvrmActivity : Activity() {
             main.loadUrl(settings.sharepointUrl)
         }
         findViewById<Button>(R.id.btn_done).setOnClickListener { finish() }
+        findViewById<Button>(R.id.btn_fresh).setOnClickListener { signInFresh() }
         // Backup: open the same page in Chrome, then share a screenshot back to this app.
         findViewById<Button>(R.id.btn_chrome).setOnClickListener {
             val url = top.url?.takeIf(CnWeb::isWebUrl) ?: settings.ivrmUrl
@@ -228,7 +229,8 @@ class IvrmActivity : Activity() {
         if (host?.contains("ivrm", ignoreCase = true) != true) return
         if (fellBack) {
             // Even a fresh visit from SharePoint is refused: CN's security doesn't let this browser in.
-            status.text = "CN didn't let this app's browser in ($why). Nothing was read. Tap CHROME to see your board there."
+            status.text = "CN didn't open the board for this app ($why). Nothing was read. Try SIGN IN FRESH once. If it says this again, use CHROME."
+            findViewById<Button>(R.id.btn_fresh).visibility = android.view.View.VISIBLE
             return
         }
         fellBack = true
@@ -236,6 +238,22 @@ class IvrmActivity : Activity() {
         status.text = "IVRM visit expired — going via SharePoint → Mobile Crew…"
         handler.post {
             closeSecondPages()
+            autoCrew = true
+            pages.first().loadUrl(sharepointUrl)
+        }
+    }
+
+    /** Forgets this app's old CN sign-in (a stale one can be refused) and starts over at the sign-in page. */
+    private fun signInFresh() {
+        log("signing in fresh")
+        findViewById<Button>(R.id.btn_fresh).visibility = android.view.View.GONE
+        closeSecondPages()
+        android.webkit.WebStorage.getInstance().deleteAllData()
+        CookieManager.getInstance().removeAllCookies {
+            if (isDestroyed) return@removeAllCookies
+            CookieManager.getInstance().flush()
+            // One straight try: fellBack stays set, so another refusal ends here instead of looping.
+            fellBack = true
             autoCrew = true
             pages.first().loadUrl(sharepointUrl)
         }
