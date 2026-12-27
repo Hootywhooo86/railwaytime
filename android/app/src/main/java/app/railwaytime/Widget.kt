@@ -13,6 +13,7 @@ import app.railwaytime.core.PoolTrain
 import app.railwaytime.core.Prediction
 import app.railwaytime.core.Predictor
 import app.railwaytime.core.RailClock
+import app.railwaytime.core.WidgetFit
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -76,7 +77,7 @@ data class Summary(
             }
             val stale = store.fetchedAt > 0 && System.currentTimeMillis() - store.fetchedAt > STALE_MS
             val updated = if (store.refreshing) "Refreshing…" else when (store.status) {
-                Store.Status.SIGN_IN -> "IVRM visit expired · tap ⟳"
+                Store.Status.SIGN_IN -> "IVRM visit expired · refresh"
                 Store.Status.BLOCKED -> "CN blocking app access · update via Chrome"
                 Store.Status.ERROR -> "Couldn't refresh · last ${updatedAt ?: "never"}"
                 else -> if (updatedAt == null) "Not loaded yet" else "Updated $updatedAt" + if (stale) " · old" else ""
@@ -200,26 +201,40 @@ object Widget {
         val hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 180
         v.setImageViewBitmap(R.id.widget_bg, Themer.widgetBackground(p, (wDp * density).toInt(), (hDp * density).toInt(), density))
 
-        applyTextSize(v, store.widgetTextStep)
+        val art = PixelText(context)
+        // What fits at this height: first the extra train lines go, then the text gets smaller.
+        val fit = WidgetFit.of(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 330, textScale(store.widgetTextStep) * art.scale)
+        val k = fit.scale / art.scale
+        fun pic(id: Int, text: String?, face: android.graphics.Typeface, size: Float, color: Int, shadow: Boolean = false) {
+            v.setViewVisibility(id, if (text.isNullOrBlank()) View.GONE else View.VISIBLE)
+            if (text.isNullOrBlank()) return
+            v.setImageViewBitmap(id, art.draw(text, face, size * k, color, if (shadow) Shade.mix(color, p.bg, 0.68f) else null))
+            v.setContentDescription(id, text)
+        }
+        fun label(id: Int, text: String) = pic(id, text, art.head, 8f, p.accent2)
+        fun value(id: Int, text: String, size: Float) = pic(id, text, art.head, size, p.ink, shadow = true)
+        fun sub(id: Int, text: String?, color: Int = p.muted) = pic(id, text, art.body, 15f, color)
+        fun press(id: Int, picture: android.graphics.Bitmap, fill: Int, says: String) {
+            v.setImageViewBitmap(id, art.button(picture, fill))
+            v.setContentDescription(id, says)
+        }
 
-        // Text colours.
-        listOf(R.id.rail_label, R.id.lbl_pos, R.id.lbl_ahead, R.id.lbl_before, R.id.lbl_rest, R.id.lbl_next, R.id.lbl_train)
-            .forEach { v.setTextColor(it, p.accent2) }
-        listOf(R.id.local_clock, R.id.v_position, R.id.v_ahead, R.id.v_before, R.id.v_rest, R.id.v_next, R.id.duty_button, R.id.refresh_button)
-            .forEach { v.setTextColor(it, p.ink) }
-        listOf(R.id.local_label, R.id.on_duty_note, R.id.sub_pos, R.id.sub_before, R.id.v_ahead_sub, R.id.v_rest_sub, R.id.v_next_sub, R.id.v_train_sub)
-            .forEach { v.setTextColor(it, p.muted) }
-        listOf(R.id.v_train_prev, R.id.v_train_next1, R.id.v_train_next2).forEach { v.setTextColor(it, Themer.withAlpha(p.ink, 0xB3)) }
         v.setTextColor(R.id.rail_clock, p.accent)
-        listOf(R.id.div1, R.id.div2, R.id.div3).forEach { v.setInt(it, "setBackgroundColor", Themer.withAlpha(p.ink, 0x26)) }
+        v.setTextColor(R.id.local_clock, p.ink)
+        v.setTextViewTextSize(R.id.rail_clock, android.util.TypedValue.COMPLEX_UNIT_DIP, 44f * fit.scale)
+        v.setTextViewTextSize(R.id.local_clock, android.util.TypedValue.COMPLEX_UNIT_DIP, 18f * fit.scale)
+        val inner = ((wDp - 32) * density).toInt()
+        val dots = Themer.dots(p, inner, density)
+        listOf(R.id.div1, R.id.div2).forEach { v.setImageViewBitmap(it, dots) }
+        v.setImageViewBitmap(R.id.div3, if (fit.strip) Themer.trainStrip(p, inner, density) else dots)
 
         v.setString(R.id.rail_clock, "setTimeZone", RailClock.railZoneId(settings, Instant.now()))
         v.setString(R.id.local_clock, "setTimeZone", settings.homeZone.id)
-        v.setTextViewText(R.id.local_label, "LOCAL · " + settings.homeZone.shortName())
+        pic(R.id.local_label, "LOCAL · " + settings.homeZone.shortName(), art.body, 14f, p.muted)
         // Nap Stop set? Show it next to the label.
-        v.setTextViewText(R.id.rail_label, store.napAt.takeIf { it > System.currentTimeMillis() }?.let {
-            "RAILTIME  ⏰ " + DayTime.clock(app.railwaytime.core.NapTime.railtimeOf(settings, Instant.ofEpochMilli(it)))
-        } ?: "RAILTIME")
+        pic(R.id.rail_label, store.napAt.takeIf { it > System.currentTimeMillis() }?.let {
+            "NAP TILL " + DayTime.clock(app.railwaytime.core.NapTime.railtimeOf(settings, Instant.ofEpochMilli(it)))
+        } ?: "RAILTIME", art.head, 10f, p.accent2)
 
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
@@ -240,65 +255,56 @@ object Widget {
         v.setOnClickPendingIntent(R.id.refresh_button, refresh)
         v.setViewVisibility(R.id.refresh_button, if (store.onDuty) View.GONE else View.VISIBLE)
 
+        press(R.id.refresh_button, art.refreshIcon(9f * k, p.ink), Shade.mix(p.panel, p.ink, 0.12f), "Refresh now")
+
         if (store.onDuty) {
-            v.setTextViewText(R.id.duty_button, "ON DUTY")
-            v.setInt(R.id.duty_button, "setBackgroundResource", R.drawable.duty_on)
+            press(R.id.duty_button, art.draw("ON DUTY", art.head, 9f * k, Shade.on(p.alert)), p.alert, "On duty. Tap when off duty")
             v.setViewVisibility(R.id.board_block, View.GONE)
             v.setViewVisibility(R.id.on_duty_note, View.VISIBLE)
+            v.setViewVisibility(R.id.line_updated, View.GONE)
+            value(R.id.on_duty_title, "ON DUTY", 16f)
+            sub(R.id.on_duty_sub, "Board paused · not refreshing")
             return v
         }
 
         val s = Summary.build(context)
-        v.setTextViewText(R.id.duty_button, "OFF DUTY")
-        v.setInt(R.id.duty_button, "setBackgroundResource", R.drawable.duty_off)
+        press(R.id.duty_button, art.draw("OFF DUTY", art.head, 9f * k, Shade.on(p.accent2)), p.accent2, "Off duty. Tap when on duty")
         v.setViewVisibility(R.id.board_block, View.VISIBLE)
         v.setViewVisibility(R.id.on_duty_note, View.GONE)
-        v.setTextViewText(R.id.v_position, s.position)
-        v.setTextViewText(R.id.v_ahead, s.ahead)
-        v.setTextViewText(R.id.v_ahead_sub, s.aheadSub)
-        v.setTextViewText(R.id.v_before, s.beforeYou)
-        v.setTextViewText(R.id.v_rest, s.rest)
-        v.setTextViewText(R.id.v_rest_sub, s.restSub)
-        v.setTextViewText(R.id.v_next, s.next)
-        v.setTextViewText(R.id.v_next_sub, s.nextSub)
-        v.setTextViewText(R.id.v_train, s.train)
-        v.setTextViewText(R.id.v_train_sub, s.trainSub)
-        v.setTextViewText(R.id.v_location, shortTag(s.location).orEmpty())
-        v.setTextColor(R.id.v_location, if (s.location == "WORKING") p.accent else p.accent2)
-        fun small(id: Int, text: String?) {
-            v.setTextViewText(id, text.orEmpty())
-            v.setViewVisibility(id, if (text == null) View.GONE else View.VISIBLE)
-        }
-        small(R.id.v_train_prev, s.trainBefore)
-        small(R.id.v_train_next1, s.trainsAfter.getOrNull(0))
-        small(R.id.v_train_next2, s.trainsAfter.getOrNull(1))
-        v.setTextColor(R.id.v_train, if (s.prediction?.myTrain != null) p.accent else p.ink)
+        label(R.id.lbl_pos, "POS")
+        label(R.id.lbl_ahead, "AHEAD")
+        label(R.id.lbl_before, "BEFORE YOU")
+        label(R.id.lbl_rest, "YOUR REST")
+        label(R.id.lbl_next, "NEXT OFF REST")
+        label(R.id.lbl_train, "LIKELY TRAIN")
+        value(R.id.v_position, s.position, 20f)
+        sub(R.id.sub_pos, "on board")
+        value(R.id.v_ahead, s.ahead, 20f)
+        sub(R.id.v_ahead_sub, s.aheadSub)
+        value(R.id.v_before, s.beforeYou, 20f)
+        sub(R.id.sub_before, "called first")
+        value(R.id.v_rest, s.rest, 14f)
+        sub(R.id.v_rest_sub, s.restSub)
+        value(R.id.v_next, s.next.replace(" · ", " "), 14f)
+        sub(R.id.v_next_sub, s.nextSub)
+        pic(R.id.v_location, shortTag(s.location), art.head, 9f, if (s.location == "WORKING") p.accent else p.accent2)
+        sub(R.id.v_train_prev, s.trainBefore.takeIf { fit.before })
+        pic(R.id.v_train, s.train.replace(" · ", " "), art.head, 13f, if (s.prediction?.myTrain != null) p.accent else p.ink, shadow = true)
+        sub(R.id.v_train_sub, s.trainSub, p.ink)
+        sub(R.id.v_train_next1, s.trainsAfter.getOrNull(0).takeIf { fit.after >= 1 })
+        sub(R.id.v_train_next2, s.trainsAfter.getOrNull(1).takeIf { fit.after >= 2 })
         // Away: the 14 h / 18 h call-by time goes on the bottom line, before "Updated".
-        v.setTextViewText(R.id.line_updated, s.awayShort?.let { "$it  ·  " + s.updated.replace(Regex(" · next [0-9:]+"), "") } ?: s.updated)
-        v.setTextColor(R.id.line_updated, if (s.needsAttention) p.alert else p.muted)
+        val updated = s.updated.replace("⟳", "").trim()
+        pic(
+            R.id.line_updated,
+            s.awayShort?.let { "$it  ·  " + updated.replace(Regex(" · next [0-9:]+"), "") } ?: updated,
+            art.body, 14f, if (s.needsAttention) p.alert else p.muted,
+        )
         return v
     }
 
     /** Each step is about 10% (−1 = one size smaller), set in Settings → Widget. */
     fun textScale(step: Int): Float = Math.pow(1.1, step.toDouble()).toFloat()
-
-    /** Text sizes in widget.xml / styles.xml, scaled together so the layout keeps its shape. */
-    private val BASE_SP = mapOf(
-        R.id.rail_label to 11f, R.id.refresh_button to 14f, R.id.duty_button to 11f,
-        R.id.rail_clock to 46f, R.id.local_label to 9f, R.id.local_clock to 18f, R.id.on_duty_note to 13f,
-        R.id.lbl_pos to 9f, R.id.lbl_ahead to 9f, R.id.lbl_before to 9f, R.id.lbl_rest to 9f, R.id.lbl_next to 9f, R.id.lbl_train to 9f,
-        R.id.v_position to 26f, R.id.v_ahead to 26f, R.id.v_before to 26f,
-        R.id.v_rest to 18f, R.id.v_next to 18f,
-        R.id.sub_pos to 11f, R.id.v_ahead_sub to 11f, R.id.sub_before to 11f, R.id.v_rest_sub to 11f, R.id.v_next_sub to 11f, R.id.v_train_sub to 11f,
-        R.id.v_location to 13f, R.id.v_train to 20f,
-        R.id.v_train_prev to 10f, R.id.v_train_next1 to 10f, R.id.v_train_next2 to 10f,
-        R.id.line_updated to 10f,
-    )
-
-    private fun applyTextSize(v: RemoteViews, step: Int) {
-        val k = textScale(step)
-        BASE_SP.forEach { (id, sp) -> v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, sp * k) }
-    }
 
     private fun ZoneId.shortName(): String =
         java.time.format.DateTimeFormatter.ofPattern("zzz").format(java.time.ZonedDateTime.now(this))

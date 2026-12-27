@@ -38,6 +38,7 @@ class AlertActivity : Activity() {
     private fun show(i: Intent) {
         val id = i.getIntExtra(EXTRA_ID, 0)
         val settings = Store(this).settings
+        findViewById<PixelSceneView>(R.id.alert_scene).hour = Instant.now().atZone(settings.homeZone).hour
         findViewById<TextView>(R.id.alert_clock).text = "RAILTIME " + DayTime.clock(RailClock.railNow(settings, Instant.now()))
         findViewById<TextView>(R.id.alert_title).text = i.getStringExtra(EXTRA_TITLE).orEmpty()
         findViewById<TextView>(R.id.alert_body).text = i.getStringExtra(EXTRA_BODY).orEmpty()

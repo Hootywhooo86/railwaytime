@@ -111,6 +111,8 @@ class SettingsActivity : Activity() {
             }
         }
 
+        setUpLive()
+
         findViewById<Button>(R.id.btn_save).setOnClickListener {
             val zoneText = zone.text.toString().trim()
             if (zoneText.isNotEmpty() && runCatching { ZoneId.of(zoneText) }.isFailure) {
@@ -155,6 +157,111 @@ class SettingsActivity : Activity() {
         super.onResume()
         Themer.apply(this)
         showBigStatus()
+        handler.post(liveTick)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(liveTick)
+        super.onPause()
+    }
+
+    // ---------- live AI connection ----------
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val liveTick = object : Runnable {
+        override fun run() {
+            showLive()
+            handler.postDelayed(this, 1_500)
+        }
+    }
+
+    private fun showLive() {
+        val store = Store(this)
+        findViewById<android.widget.CheckBox>(R.id.live_toggle).isChecked = store.liveOn
+        findViewById<View>(R.id.live_actions).visibility = if (store.liveOn) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.live_status).apply {
+            text = store.liveStatus.orEmpty()
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun setUpLive() {
+        val store = Store(this)
+        // A click, not a change: the box only stays ticked once you're connected.
+        findViewById<android.widget.CheckBox>(R.id.live_toggle).setOnClickListener {
+            if (store.liveOn) LiveBoard.turnOff(this) else askLive()
+            showLive()
+        }
+        findViewById<Button>(R.id.live_muse).setOnClickListener { copyLive(LiveBoard.museMessage(store), "Copied: paste it into Muse") }
+        findViewById<Button>(R.id.live_link).setOnClickListener { copyLive(LiveBoard.link(store), "Link copied") }
+        findViewById<Button>(R.id.live_new).setOnClickListener {
+            LiveBoard.turnOn(this)
+            showLive()
+            Toast.makeText(this, "New link made. Give it to your AI again", Toast.LENGTH_LONG).show()
+        }
+        if (intent.getBooleanExtra(EXTRA_LIVE, false)) {
+            val heading = findViewById<View>(R.id.live_heading)
+            heading.post { (heading.parent.parent as android.widget.ScrollView).scrollTo(0, heading.top) }
+        }
+    }
+
+    private fun copyLive(text: String?, done: String) {
+        if (text == null) return
+        val clip = android.content.ClipData.newPlainText("Live board", text)
+        // Android 13+: don't show the secret link in the clipboard preview.
+        clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+        Toast.makeText(this, done, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Says what will be sent, and asks for the pairing code the first time. */
+    private fun askLive() {
+        val store = Store(this)
+        val paired = store.livePhoneKey != null
+        val code = EditText(this).apply {
+            hint = "XXXX-XXXX-XXXX-XXXX"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Go live?")
+            .setMessage(
+                "Your board will leave this phone: it goes to your 128bit server every time it updates, and whichever AI you give the link to can read it. " +
+                    "Check that's OK with CN's rules first." + if (paired) "" else "\n\nEnter your pairing code (needed once):",
+            )
+            .apply { if (!paired) setView(android.widget.FrameLayout(this@SettingsActivity).apply { setPadding(pad, 0, pad, 0); addView(code) }) }
+            .setPositiveButton("Go live", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            val go = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            go.setOnClickListener {
+                if (paired) {
+                    LiveBoard.turnOn(this)
+                    showLive()
+                    dialog.dismiss()
+                    return@setOnClickListener
+                }
+                go.isEnabled = false
+                val entered = code.text.toString()
+                Thread {
+                    val problem = runCatching { LiveBoard.pair(Store(applicationContext), entered) }.exceptionOrNull()
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        go.isEnabled = true
+                        if (problem == null) {
+                            LiveBoard.turnOn(this)
+                            showLive()
+                            dialog.dismiss()
+                        } else {
+                            code.error = if (problem is LiveBoard.Refused) problem.message else "Couldn't connect. Check your internet and try again"
+                        }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
     }
 
     private fun showBigStatus() {
@@ -210,14 +317,10 @@ class SettingsActivity : Activity() {
             presets.addView(TextView(this).apply {
                 text = t.name
                 setTextColor(t.accent)
-                textSize = 13f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                textSize = 9f
+                typeface = resources.getFont(R.font.press_start_2p)
                 setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(t.bg)
-                    cornerRadius = 10 * dp
-                    setStroke(((if (selected) 3 else 1) * dp).toInt(), if (selected) t.accent2 else t.accent)
-                }
+                background = PixelBox(t.bg, if (selected) t.accent2 else Shade.line(t), (if (selected) 3 else 2) * dp)
                 setTag(R.id.theme_orig_text, 0) // keep its own colours when the screen is themed
                 setOnClickListener {
                     store.themeId = t.id
@@ -236,20 +339,21 @@ class SettingsActivity : Activity() {
             box.removeAllViews()
             Themes.SWATCHES.forEach { c ->
                 box.addView(View(this).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(c)
-                        cornerRadius = 6 * dp
-                        if (c == chosen) setStroke((3 * dp).toInt(), current.ink)
-                    }
+                    background = PixelBox(c, if (c == chosen) current.ink else Shade.dark(c), (if (c == chosen) 3 else 2) * dp)
                     setTag(R.id.theme_orig_bg, 0)
                     contentDescription = "Colour #%06X".format(c and 0xFFFFFF)
                     setOnClickListener { pick(c); themeChanged() }
-                    layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt())
                         .apply { marginEnd = (8 * dp).toInt() }
                 })
             }
         }
         swatches(R.id.theme_accent, current.accent) { store.themeAccent = it }
         swatches(R.id.theme_accent2, current.accent2) { store.themeAccent2 = it }
+    }
+
+    companion object {
+        /** Open at the live AI connection. */
+        const val EXTRA_LIVE = "live"
     }
 }

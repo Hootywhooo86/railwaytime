@@ -8,78 +8,97 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <app.railwaytime.PixelSceneView
+            android:id="@+id/scene"
+            android:layout_width="match_parent"
+            android:layout_height="112dp"
+            android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="16dp">
-
-        <TextView style="@style/Heading" android:layout_marginTop="4dp" android:text="RAILTIME" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="bottom"
-            android:orientation="horizontal">
-
-            <TextClock
-                android:id="@+id/rail_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:format12Hour="HH:mm:ss"
-                android:format24Hour="HH:mm:ss"
-                android:textColor="@color/orange"
-                android:textSize="48sp"
-                android:textStyle="bold" />
+            android:background="@drawable/pixel_panel"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:tag="accent_stroke">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginBottom="10dp"
-                android:orientation="vertical">
-
+                android:orientation="horizontal">
+                <TextView style="@style/TileLabel" android:layout_width="0dp" android:layout_weight="1" android:text="RAILTIME" android:textSize="11sp" />
                 <TextView
+                    android:id="@+id/local_label"
+                    style="@style/TileLabel"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
                     android:text="LOCAL"
-                    android:textColor="@color/muted"
-                    android:textSize="10sp" />
+                    android:textColor="@color/muted" />
+            </LinearLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:baselineAligned="true"
+                android:orientation="horizontal">
                 <TextClock
-                    android:id="@+id/local_clock"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/rail_clock"
+                    style="@style/Pixel"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
+                    android:layout_weight="1"
                     android:format12Hour="HH:mm"
                     android:format24Hour="HH:mm"
-                    android:textSize="18sp" />
+                    android:maxLines="1"
+                    android:textColor="@color/orange"
+                    android:textSize="34dp" />
+                <TextClock
+                    android:id="@+id/local_clock"
+                    style="@style/Pixel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:format12Hour="HH:mm"
+                    android:format24Hour="HH:mm"
+                    android:maxLines="1"
+                    android:textSize="14dp" />
             </LinearLayout>
-        </LinearLayout>
 
-        <TextView
-            android:id="@+id/rail_offset"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="@color/muted"
-            android:textSize="12sp" />
+            <TextView
+                android:id="@+id/rail_offset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/muted"
+                android:textSize="17sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btn_duty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:background="@drawable/duty_off"
-            android:textAllCaps="false"
-            android:textColor="@color/ink"
-            android:textStyle="bold" />
+            android:layout_marginBottom="0dp"
+            android:textSize="12sp"
+            android:text="OFF DUTY" />
 
         <Button
             android:id="@+id/btn_nap"
             style="@style/PixelButtonWide"
-            android:tag="accent"
-            android:layout_marginTop="12dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:background="@drawable/pixel_button"
-            android:textColor="@color/bg"
-            android:textSize="13sp" />
+            android:tag="accent"
+            android:textSize="12sp"
+            android:text="NAP STOP" />
 
         <TextView
             android:id="@+id/on_duty_note"
@@ -94,110 +113,198 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/status"
+            <TextView style="@style/Heading" android:text="YOUR LIKELY TRAIN" />
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:textColor="@color/muted"
-                android:textSize="12sp" />
-
-            <TextView style="@style/Heading" android:text="BOARD" />
-            <TextView android:id="@+id/summary" style="@style/Card" />
+                android:background="@drawable/pixel_panel"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="accent_stroke">
+                <TextView
+                    android:id="@+id/train_name"
+                    style="@style/Pixel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="6dp"
+                    android:textColor="@color/orange"
+                    android:textSize="20sp" />
+                <TextView
+                    android:id="@+id/train_call"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textSize="21sp" />
+                <TextView
+                    android:id="@+id/train"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:lineSpacingExtra="4dp"
+                    android:textSize="18sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="An estimate from the board, not a call."
+                    android:textColor="@color/muted"
+                    android:textSize="16sp" />
+            </LinearLayout>
 
             <!-- Away from home: tie-up and the 14 h / 18 h call-by times. Tap to set the tie-up. -->
             <TextView
                 android:id="@+id/away"
                 style="@style/Card"
                 android:layout_marginTop="10dp"
+                android:background="@drawable/pixel_panel"
                 android:tag="accent_stroke"
                 android:visibility="gone" />
 
-            <TextView style="@style/Heading" android:text="YOUR LIKELY TRAIN (ESTIMATE)" />
-            <TextView
-                android:id="@+id/train"
-                style="@style/Mono"
-                android:lineSpacingExtra="5dp"
-                android:textSize="13sp" />
+            <TextView style="@style/Heading" android:text="BOARD" />
 
-            <TextView style="@style/Heading" android:text="TRAIN ORDER" />
-            <TextView android:id="@+id/order" style="@style/Mono" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-3dp"
+                android:layout_marginEnd="-3dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <LinearLayout style="@style/Tile">
+                    <TextView style="@style/TileLabel" android:text="POS" />
+                    <TextView android:id="@+id/t_pos" style="@style/TileValue" android:textSize="22sp" />
+                    <TextView android:id="@+id/t_pos_sub" style="@style/TileSub" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile">
+                    <TextView style="@style/TileLabel" android:text="AHEAD" />
+                    <TextView android:id="@+id/t_ahead" style="@style/TileValue" android:textSize="22sp" />
+                    <TextView android:id="@+id/t_ahead_sub" style="@style/TileSub" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile">
+                    <TextView style="@style/TileLabel" android:text="BEFORE YOU" />
+                    <TextView android:id="@+id/t_before" style="@style/TileValue" android:textSize="22sp" />
+                    <TextView android:id="@+id/t_before_sub" style="@style/TileSub" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-3dp"
+                android:layout_marginEnd="-3dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <LinearLayout style="@style/Tile">
+                    <TextView style="@style/TileLabel" android:text="YOUR REST" />
+                    <TextView android:id="@+id/t_rest" style="@style/TileValue" android:textSize="15sp" />
+                    <TextView android:id="@+id/t_rest_sub" style="@style/TileSub" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile">
+                    <TextView style="@style/TileLabel" android:text="NEXT OFF REST" />
+                    <TextView android:id="@+id/t_next" style="@style/TileValue" android:textSize="15sp" />
+                    <TextView android:id="@+id/t_next_sub" style="@style/TileSub" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/muted"
+                android:textSize="17sp" />
+
+            <Button
+                android:id="@+id/btn_refresh"
+                style="@style/PixelButtonWide"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:tag="accent2"
+                android:text="REFRESH NOW" />
 
             <TextView style="@style/Heading" android:text="AHEAD OF YOU" />
             <TextView android:id="@+id/board" style="@style/Mono" />
+
+            <TextView style="@style/Heading" android:text="TRAIN ORDER" />
+            <TextView android:id="@+id/order" style="@style/Mono" />
 
             <TextView style="@style/Heading" android:text="CATS" />
             <TextView android:id="@+id/cats" style="@style/Card" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btn_battery"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="Allow refreshing in the background"
-            android:visibility="gone" />
+        <TextView style="@style/Heading" android:text="ASK AN AI" />
 
         <Button
-            android:id="@+id/btn_refresh"
+            android:id="@+id/btn_ask_ai"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Refresh now" />
+            android:text="ASK AI ABOUT MY BOARD" />
 
         <Button
-            android:id="@+id/btn_signin"
+            android:id="@+id/btn_live"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Sign in / refresh from IVRM" />
+            android:layout_marginTop="8dp"
+            android:text="LIVE CONNECTION" />
+
+        <TextView style="@style/Heading" android:text="UPDATE THE BOARD" />
+        <TextView
+            style="@style/Note"
+            android:layout_marginTop="0dp"
+            android:text="CN blocks the in-app browser, so update from Chrome: the wdiw shortcut sends the board here in one tap. Copying the IVRM page in Chrome also works; it's picked up when you come back." />
 
         <Button
             android:id="@+id/btn_chrome_update"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Update from Chrome (wdiw shortcut)" />
+            android:layout_marginTop="8dp"
+            android:text="Update from Chrome" />
+
+        <Button
+            android:id="@+id/btn_signin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Sign in to IVRM" />
 
         <Button
             android:id="@+id/btn_screenshot"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Import IVRM screenshot" />
+            android:layout_marginTop="8dp"
+            android:text="Import a screenshot" />
 
         <Button
             android:id="@+id/btn_paste"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Paste copied IVRM page" />
+            android:layout_marginTop="8dp"
+            android:text="Paste copied page" />
 
-        <TextView
+        <TextView style="@style/Heading" android:text="APP" />
+
+        <Button
+            android:id="@+id/btn_battery"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="CN blocks the in-app browser, so update from Chrome: the wdiw shortcut sends the board here in one tap. Copying the IVRM page in Chrome also works — it's picked up when you come back."
-            android:textColor="@color/muted"
-            android:textSize="12sp" />
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:text="Allow background refresh" />
 
         <Button
             android:id="@+id/btn_settings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="Settings" />
-
-        <!-- The board written out for an AI chat (Claude, ChatGPT…): you pick the app, nothing is sent otherwise. -->
-        <Button
-            android:id="@+id/btn_ask_ai"
-            style="@style/PixelButtonWide"
-            android:tag="accent2"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/pixel_button_alt"
-            android:textColor="@color/bg"
-            android:text="ASK AI ABOUT MY BOARD"
-            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btn_share"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="Share debug info" />
+    </LinearLayout>
     </LinearLayout>
 </ScrollView>

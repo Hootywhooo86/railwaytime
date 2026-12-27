@@ -7,43 +7,137 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">@font/vt323</item>
+        <item name="android:buttonStyle">@style/QuietButton</item>
+        <item name="android:checkboxStyle">@style/PixelCheckBox</item>
+        <item name="android:radioButtonStyle">@style/PixelRadio</item>
+        <item name="android:editTextStyle">@style/PixelEdit</item>
+        <item name="android:alertDialogTheme">@style/PixelDialog</item>
+    </style>
+    <style name="PixelDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/pixel_panel</item>
+        <item name="android:colorAccent">@color/orange</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:fontFamily">@font/vt323</item>
+        <item name="android:windowTitleStyle">@style/PixelDialogTitle</item>
+        <item name="android:editTextStyle">@style/PixelEdit</item>
+    </style>
+    <style name="PixelDialogTitle">
+        <item name="android:fontFamily">@font/press_start_2p</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">6dp</item>
+        <item name="android:textColor">@color/orange</item>
+        <item name="android:maxLines">3</item>
+    </style>
+    <style name="PixelCheckBox" parent="android:Widget.Material.CompoundButton.CheckBox">
+        <item name="android:fontFamily">@font/vt323</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:background">@null</item>
+    </style>
+    <style name="PixelRadio" parent="android:Widget.Material.CompoundButton.RadioButton">
+        <item name="android:fontFamily">@font/vt323</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:layout_marginEnd">18dp</item>
+        <item name="android:background">@null</item>
+    </style>
+    <style name="PixelEdit" parent="android:Widget.Material.EditText">
+        <item name="android:fontFamily">@font/vt323</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:background">@drawable/card</item>
+        <item name="android:padding">13dp</item>
+    </style>
+    <!-- Every plain button: a raised pixel block (drawn by Themer in your colours). -->
+    <style name="QuietButton" parent="android:Widget.Material.Button">
+        <item name="android:fontFamily">@font/press_start_2p</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:background">@drawable/card</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">15dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:lineSpacingExtra">5dp</item>
     </style>
     <style name="Heading">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">18dp</item>
-        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:fontFamily">@font/press_start_2p</item>
         <item name="android:textColor">@color/teal</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
     </style>
     <style name="Card">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/card</item>
-        <item name="android:padding">12dp</item>
+        <item name="android:tag">card</item>
+        <item name="android:padding">14dp</item>
         <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">19sp</item>
         <item name="android:lineSpacingExtra">3dp</item>
     </style>
+    <!-- VT323 is fixed-width, so the tables line up. -->
     <style name="Mono" parent="Card">
-        <item name="android:fontFamily">monospace</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">18sp</item>
     </style>
     <style name="Label">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">14dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
         <item name="android:textColor">@color/muted</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">18sp</item>
     </style>
-    <style name="Field">
+    <style name="Note" parent="Label">
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="Field" parent="PixelEdit">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/ink</item>
         <item name="android:textColorHint">@color/muted</item>
         <item name="android:singleLine">true</item>
+    </style>
+
+    <!-- Board tiles -->
+    <style name="Tile" parent="Card">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:padding">11dp</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="TileLabel" parent="Pixel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/teal</item>
+        <item name="android:textSize">8sp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="TileValue" parent="Pixel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="TileSub">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:textSize">17sp</item>
     </style>
 
     <!-- Nap Stop: 8-bit -->
@@ -55,7 +149,7 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">4dp</item>
+        <item name="android:layout_margin">3dp</item>
         <item name="android:background">@drawable/pixel_button</item>
         <item name="android:textColor">@color/bg</item>
         <item name="android:textSize">12sp</item>
@@ -65,63 +159,41 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:tag">accent</item>
     </style>
-    <style name="PixelButtonWide" parent="PixelButton">
+    <style name="PixelButtonWide" parent="Pixel">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_weight">0</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
         <item name="android:background">@drawable/pixel_button_alt</item>
+        <item name="android:textColor">@color/bg</item>
         <item name="android:textSize">11sp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">18dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
         <item name="android:tag">accent2</item>
     </style>
 
-    <!-- Widget -->
+    <!-- Widget: words are pictures (PixelText), shrunk to fit if a line is too long. -->
+    <style name="WidgetText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:adjustViewBounds">true</item>
+        <item name="android:scaleType">fitStart</item>
+    </style>
     <style name="WidgetDivider">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">1dp</item>
-        <item name="android:background">#26FFFFFF</item>
+        <item name="android:layout_height">2dp</item>
+        <item name="android:scaleType">fitXY</item>
         <item name="android:importantForAccessibility">no</item>
     </style>
     <style name="WidgetTile">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginEnd">10dp</item>
         <item name="android:orientation">vertical</item>
     </style>
-    <style name="WidgetLabel">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:letterSpacing">0.15</item>
-        <item name="android:textColor">@color/teal</item>
-        <item name="android:textSize">9sp</item>
-    </style>
-    <style name="WidgetValue">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:includeFontPadding">false</item>
-        <item name="android:layout_marginTop">3dp</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">26sp</item>
-    </style>
-    <style name="WidgetValueSmall" parent="WidgetValue">
-        <item name="android:textSize">18sp</item>
-    </style>
-    <style name="WidgetNeighbour">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#B3F4F1FF</item>
-        <item name="android:textSize">10sp</item>
-        <item name="android:visibility">gone</item>
-    </style>
-    <style name="WidgetSub">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">2dp</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:textColor">@color/muted</item>
-        <item name="android:textSize">11sp</item>
+    <style name="WidgetValue" parent="WidgetText">
+        <item name="android:layout_marginTop">4dp</item>
     </style>
 </resources>

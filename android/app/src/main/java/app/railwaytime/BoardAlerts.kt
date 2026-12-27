@@ -66,6 +66,7 @@ object BoardAlerts {
             store.lastNextOut = next
         }
         Reminder.arm(context)
+        LiveBoard.sync(context)
     }
 
     /** Shown only off duty, and only with notification permission. */

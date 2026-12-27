@@ -32,7 +32,7 @@
             android:id="@+id/theme_reset"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:text="Use the theme's own accents" />
 
         <TextView style="@style/Heading" android:text="WIDGET" />
@@ -52,7 +52,7 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:textColor="@color/ink"
-                android:textSize="15sp" />
+                android:textSize="19sp" />
             <Button android:id="@+id/text_bigger" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="Bigger" android:text="A+" />
         </LinearLayout>
 
@@ -68,6 +68,7 @@
             android:id="@+id/big_setup"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:text="Allow big screen" />
         <TextView
             android:id="@+id/big_status"
@@ -76,11 +77,12 @@
             android:layout_marginTop="6dp"
             android:lineSpacingExtra="4dp"
             android:textColor="@color/ink"
-            android:textSize="13sp" />
+            android:textSize="18sp" />
         <Button
             android:id="@+id/big_test"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:text="Send test alert in 10 s" />
 
         <CheckBox
@@ -125,6 +127,32 @@
         <TextView style="@style/Label" android:text="…after this many minutes without a fresh board" />
         <EditText android:id="@+id/set_stale_min" style="@style/Field" android:inputType="number" />
 
+        <TextView android:id="@+id/live_heading" style="@style/Heading" android:text="LIVE AI CONNECTION" />
+        <TextView
+            style="@style/Note"
+            android:layout_marginTop="0dp"
+            android:text="Lets Muse, Claude or another AI check your board whenever you ask it. Each new board goes to your 128bit server: positions, statuses, times and trains, with no names or initials. Anyone with the link can read it, so only give it to your AI. Switching it off wipes the board and kills the link." />
+        <CheckBox
+            android:id="@+id/live_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Let my AI see my board live" />
+        <TextView
+            android:id="@+id/live_status"
+            style="@style/Note"
+            android:textColor="@color/teal"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/live_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <Button android:id="@+id/live_muse" style="@style/PixelButtonWide" android:tag="accent" android:text="COPY MESSAGE FOR MUSE" />
+            <Button android:id="@+id/live_link" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Copy link only" />
+            <Button android:id="@+id/live_new" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="New link (kills the old one)" />
+        </LinearLayout>
+
         <TextView style="@style/Heading" android:text="CLOCKS" />
 
         <TextView style="@style/Label" android:text="Local time zone (blank = phone's)" />
@@ -141,7 +169,7 @@
 
         <TextView style="@style/Label" android:text="IVRM times are in" />
         <RadioGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <RadioButton android:id="@+id/set_board_rail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Railtime" />
+            <RadioButton android:id="@+id/set_board_rail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="24dp" android:text="Railtime" />
             <RadioButton android:id="@+id/set_board_local" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Local time" />
         </RadioGroup>
 
@@ -173,6 +201,8 @@
 
         <Button
             android:id="@+id/btn_save"
+            android:tag="accent"
+            android:textSize="13sp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"

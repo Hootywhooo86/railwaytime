@@ -172,6 +172,6 @@
             android:lineSpacingExtra="3dp"
             android:text="Rings with the screen off and the app closed, through Android's alarm clock (you'll see ⏰ in the status bar). Times are railtime. Snooze is 10 minutes; it stops by itself after 10 minutes of ringing."
             android:textColor="@color/muted"
-            android:textSize="12sp" />
+            android:textSize="17sp" />
     </LinearLayout>
 </ScrollView>

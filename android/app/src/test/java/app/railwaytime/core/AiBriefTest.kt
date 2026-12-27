@@ -23,4 +23,16 @@ class AiBriefTest {
         assertTrue(text, text.contains("18 h (branch) by 08:43"))
         assertFalse("initials stay private", text.contains("SSX") || text.contains("DFQ"))
     }
+
+    @Test fun liveVersionDescribesTheUserAndHidesInitials() {
+        val now = LocalDateTime.of(2026, 12, 27, 12, 0)
+        val s = BoardSnapshot(
+            CatsInfo(name = "SOMEONE", boardPosition = 2), listOf(BoardEntry(1, "SSX", null, "A0", false, null)),
+            listOf(PoolTrain("A1", 27, "Planned", now.withHour(15))),
+        )
+        val text = AiBrief.build(s, Predictor.predict(s, now), now, 120, live = true, boardReadAt = now.minusMinutes(20))
+        assertTrue(text, text.startsWith("The user is a CN railway crew member"))
+        assertTrue(text, text.contains("last read from CN at 27 11:40"))
+        assertFalse(text.contains("SSX") || text.contains("SOMEONE"))
+    }
 }

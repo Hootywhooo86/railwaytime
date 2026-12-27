@@ -11,10 +11,10 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/btn_ivrm" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="IVRM" />
-        <Button android:id="@+id/btn_sharepoint" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="SharePoint" />
-        <Button android:id="@+id/btn_chrome" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Chrome" />
-        <Button android:id="@+id/btn_done" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Done" />
+        <Button android:id="@+id/btn_ivrm" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="8sp" android:text="IVRM" />
+        <Button android:id="@+id/btn_sharepoint" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="8sp" android:text="SharePt" android:contentDescription="SharePoint" />
+        <Button android:id="@+id/btn_chrome" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="8sp" android:text="Chrome" />
+        <Button android:id="@+id/btn_done" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="8sp" android:text="Done" />
     </LinearLayout>
 
     <TextView
@@ -23,7 +23,7 @@
         android:layout_height="wrap_content"
         android:padding="8dp"
         android:textColor="@color/teal"
-        android:textSize="13sp" />
+        android:textSize="18sp" />
 
     <!-- Pages stack here: SharePoint, then Mobile Crew on top when it opens a new window. -->
     <FrameLayout

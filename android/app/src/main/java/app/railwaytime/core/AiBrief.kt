@@ -14,11 +14,17 @@ object AiBrief {
         now: LocalDateTime,
         callLeadMin: Long,
         away: List<String> = emptyList(),
+        /** For the live connection: describes the user instead of speaking as them. */
+        live: Boolean = false,
+        boardReadAt: LocalDateTime? = null,
     ): String = buildString {
-        appendLine("I'm a CN railway crew member in a pool. Help me work out which train I'll most likely be called for, and when. Use the rules below, check the app's estimate at the end, and tell me what could change it.")
+        if (live) {
+            appendLine("The user is a CN railway crew member in a pool; \"me\" and \"I\" below are the user. Work out which train they'll most likely be called for and when, from the rules and the board. The app's own estimate is at the end: check it, and say what could change it. It's an estimate, not a call from the crew office.")
+        } else appendLine("I'm a CN railway crew member in a pool. Help me work out which train I'll most likely be called for, and when. Use the rules below, check the app's estimate at the end, and tell me what could change it.")
         appendLine()
         appendLine("RULES")
-        appendLine("- Times are railtime, written DD HH:MM. Right now it is ${DayTime.format(now)}.")
+        appendLine("- Times are railtime, written DD HH:MM. ${if (live) "\"Right now\"" else "Right now it"} is ${DayTime.format(now)}.")
+        boardReadAt?.let { appendLine("- The board was last read from CN at ${DayTime.format(it)}.") }
         appendLine("- A crew is called ${callLeadMin / 60.0} h before a train's planned time (\"Call\"). \"Ordered\" only means the train's time is set, not that it's crewed. A train whose call time has passed counts as already crewed.")
         appendLine("- Trains go to the board in position order, top first, to the first turn that's free at the call time.")
         appendLine("- A0: available (but not before any time in its Rest column).")

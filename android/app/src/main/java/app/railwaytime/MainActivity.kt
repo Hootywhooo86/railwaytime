@@ -66,6 +66,9 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btn_settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<Button>(R.id.btn_share).setOnClickListener { shareDebug() }
         findViewById<Button>(R.id.btn_ask_ai).setOnClickListener { askAi() }
+        findViewById<Button>(R.id.btn_live).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_LIVE, true))
+        }
         findViewById<Button>(R.id.btn_chrome_update).setOnClickListener { updateFromChrome() }
         findViewById<Button>(R.id.btn_nap).setOnClickListener { startActivity(Intent(this, NapActivity::class.java)) }
         findViewById<Button>(R.id.btn_refresh).setOnClickListener {
@@ -107,9 +110,10 @@ class MainActivity : Activity() {
         val settings = store.settings
         val now = RailClock.boardNow(settings, Instant.now())
         val current = store.tieUpAt.takeIf { it > 0 }?.let { RailClock.boardNow(settings, Instant.ofEpochMilli(it)) } ?: now
-        android.app.TimePickerDialog(this, { _, h, min ->
+        android.app.TimePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog, { _, h, min ->
             val t = app.railwaytime.core.AwayLimits.lastAt(now, h, min)
             store.tieUpAt = RailClock.boardToInstant(settings, t).toEpochMilli()
+            LiveBoard.sync(this)
             Widget.updateAll(this)
             render()
         }, current.hour, current.minute, true).apply { setTitle("Tied up at (railtime)") }.show()
@@ -130,12 +134,17 @@ class MainActivity : Activity() {
             if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) View.GONE else View.VISIBLE
 
         findViewById<Button>(R.id.btn_nap).text = store.napAt.takeIf { it > System.currentTimeMillis() }?.let {
-            "NAP STOP  ⏰ " + DayTime.clock(app.railwaytime.core.NapTime.railtimeOf(settings, Instant.ofEpochMilli(it)))
-        } ?: "NAP STOP  💤🚂"
+            "NAP STOP · " + DayTime.clock(app.railwaytime.core.NapTime.railtimeOf(settings, Instant.ofEpochMilli(it)))
+        } ?: "NAP STOP"
 
         val onDuty = store.onDuty
-        findViewById<Button>(R.id.btn_duty).text = if (onDuty) "ON DUTY — tap when off duty" else "OFF DUTY — tap when on duty"
-        findViewById<Button>(R.id.btn_duty).setBackgroundResource(if (onDuty) R.drawable.duty_on else R.drawable.duty_off)
+        findViewById<PixelSceneView>(R.id.scene).hour = instant.atZone(settings.homeZone).hour
+        findViewById<Button>(R.id.btn_duty).apply {
+            text = if (onDuty) "ON DUTY\nTAP WHEN OFF" else "OFF DUTY\nTAP WHEN ON"
+            val look = if (onDuty) "alert" else "accent2"
+            if (tag != look) { tag = look; Themer.box(this, Themer.current(this@MainActivity)) }
+        }
+        findViewById<Button>(R.id.btn_live).text = if (store.liveOn) "LIVE CONNECTION: ON" else "LIVE CONNECTION"
         findViewById<View>(R.id.board_section).visibility = if (onDuty) View.GONE else View.VISIBLE
         findViewById<View>(R.id.on_duty_note).visibility = if (onDuty) View.VISIBLE else View.GONE
         if (onDuty) return
@@ -145,13 +154,23 @@ class MainActivity : Activity() {
             if (store.status == Store.Status.ERROR || store.status == Store.Status.BLOCKED) {
                 "${s.updated}\nWhy: ${store.statusDetail.orEmpty()}"
             } else s.updated
-        findViewById<TextView>(R.id.summary).text = if (!s.hasBoard) "No board yet" else listOf(
-            "Position ${s.position} · ${s.ahead} ahead (${s.aheadSub})" + (s.location?.let { " · $it" } ?: ""),
-            "${s.beforeYou} likely called before you",
-            "Your rest: ${s.rest} (${s.restSub})" + (s.status?.let { " · $it" } ?: ""),
-            "Next off rest: ${s.next} (${s.nextSub})",
-        ).joinToString("\n")
-        findViewById<TextView>(R.id.train).text = trainTable(s)
+        fun put(id: Int, text: CharSequence) { findViewById<TextView>(id).text = text }
+        put(R.id.t_pos, s.position)
+        put(R.id.t_pos_sub, s.location?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "on board")
+        put(R.id.t_ahead, s.ahead)
+        put(R.id.t_ahead_sub, s.aheadSub)
+        put(R.id.t_before, s.beforeYou)
+        put(R.id.t_before_sub, "called first")
+        put(R.id.t_rest, s.rest)
+        put(R.id.t_rest_sub, s.restSub + (s.status?.let { "\n$it" } ?: ""))
+        put(R.id.t_next, s.next.replace(" · ", " "))
+        put(R.id.t_next_sub, s.nextSub)
+        put(R.id.train_name, s.prediction?.myTrain?.train?.symbol ?: s.train)
+        put(R.id.train_call, s.trainSub)
+        findViewById<TextView>(R.id.train).apply {
+            text = trainTable(s)
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        }
         findViewById<TextView>(R.id.away).apply {
             visibility = if (s.awayLong != null) View.VISIBLE else View.GONE
             text = s.awayLong.orEmpty() + if (s.awayShort != null) "\n(tap to change tie-up time)" else ""
@@ -159,23 +178,28 @@ class MainActivity : Activity() {
 
         val p = s.prediction
         val snapshot = store.snapshot()
-        findViewById<TextView>(R.id.order).text = p?.assignments?.joinToString("\n\n") { a ->
-            "%-11s → %s\n  %s %s · Call %s".format(
-                a.train.label,
-                if (a.isMe) "YOU" else a.who ?: "behind you",
-                a.train.statusWord,
-                DayTime.format(a.train.planned),
-                DayTime.clock(a.orderAt),
-            )
-        }?.ifEmpty { "No upcoming trains in the pool lineup" } ?: "—"
-        findViewById<TextView>(R.id.board).text = snapshot?.board?.joinToString("\n") { e ->
-            val status = if (e.spare) "spare" else e.offStatus
-            val back = listOfNotNull(
-                e.restUntil?.let { "rest ${DayTime.format(it)}" },
-                e.returnAt?.let { "back ${DayTime.format(it)}" },
-            ).joinToString(" · ")
-            "%02d  %-5s %-6s %s".format(e.pos, e.init, status, back).trimEnd()
-        }?.ifEmpty { "No board rows found" } ?: "—"
+        val palette = Themer.current(this)
+        put(R.id.order, p?.assignments?.takeIf { it.isNotEmpty() }?.let { list ->
+            colored(list.map { a ->
+                val who = if (a.isMe) "YOU" else a.who ?: "behind you"
+                "%-11s %s\n  %s %s · Call %s".format(
+                    a.train.label, who, a.train.statusWord, DayTime.format(a.train.planned), DayTime.clock(a.orderAt),
+                ) to if (a.isMe) palette.accent else palette.ink
+            })
+        } ?: if (p == null) "—" else "No upcoming trains in the pool lineup")
+        put(R.id.board, snapshot?.board?.takeIf { it.isNotEmpty() }?.let { list ->
+            colored(list.map { e ->
+                val back = listOfNotNull(
+                    e.restUntil?.let { "rest ${DayTime.format(it)}" },
+                    e.returnAt?.let { "back ${DayTime.format(it)}" },
+                ).joinToString(" · ")
+                "%02d %-4s %-5s %s".format(e.pos, e.init, if (e.spare) "spare" else e.offStatus, back).trimEnd() to when {
+                    e.spare -> palette.alert
+                    e.available && e.restUntil == null -> palette.ink
+                    else -> palette.muted
+                }
+            })
+        } ?: if (snapshot == null) "—" else "No board rows found")
         findViewById<TextView>(R.id.cats).text = snapshot?.cats?.let { c ->
             listOfNotNull(
                 c.name, c.terminal?.let { "Terminal $it" }, c.status, c.assignment,
@@ -195,36 +219,33 @@ class MainActivity : Activity() {
         }
     }
 
+    /** One line (or two) per entry, each in its own colour. */
+    private fun colored(rows: List<Pair<String, Int>>): CharSequence {
+        val out = android.text.SpannableStringBuilder()
+        rows.forEachIndexed { i, (text, color) ->
+            if (i > 0) out.append("\n")
+            val start = out.length
+            out.append(text)
+            out.setSpan(android.text.style.ForegroundColorSpan(color), start, out.length, 0)
+        }
+        return out
+    }
+
     /**
-     * The likely train and its neighbours as one lined-up table:
-     *   U76151   Plan 15:01   Call 13:01
-     * ▶ E21751   Plan 15:30   Call 13:30
-     *            today · in 4h20
+     * The likely train and its neighbours as one lined-up table (crews aren't always called in order):
+     *   U76151   Plan 15:01  Call 13:01
+     * > E21751   Plan 15:30  Call 13:30
      */
     private fun trainTable(s: Summary): CharSequence {
-        val p = s.prediction ?: return s.train
-        val mine = p.myTrain ?: return "${s.train}\n${s.trainSub}"
+        val p = s.prediction ?: return ""
+        val mine = p.myTrain ?: return ""
         val palette = Themer.current(this)
         val lead = Store(this).settings.callLeadMin.toLong()
-        val out = android.text.SpannableStringBuilder()
-        fun row(t: app.railwaytime.core.PoolTrain, isMine: Boolean) {
-            val start = out.length
-            out.append("%s %-8s %-4s %s   Call %s\n".format(
-                if (isMine) "▶" else " ", t.symbol, t.statusWord,
-                DayTime.clock(t.planned), DayTime.clock(t.planned.minusMinutes(lead)),
-            ))
-            val color = if (isMine) palette.accent else palette.muted
-            out.setSpan(android.text.style.ForegroundColorSpan(color), start, out.length, 0)
-            if (isMine) out.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, out.length, 0)
-        }
-        p.trainBefore?.let { row(it, false) }
-        row(mine.train, true)
-        val subStart = out.length
-        val railNow = app.railwaytime.core.RailClock.boardNow(Store(this).settings, java.time.Instant.now())
-        out.append("  %-8s %s · call %s\n".format("", DayTime.dayWord(railNow, mine.train.planned), DayTime.until(railNow, mine.orderAt)))
-        out.setSpan(android.text.style.ForegroundColorSpan(palette.ink), subStart, out.length, 0)
-        p.trainsAfter.forEach { row(it, false) }
-        return out.trimEnd('\n')
+        fun row(t: app.railwaytime.core.PoolTrain, isMine: Boolean) = "%s %-8s %-4s %s  Call %s".format(
+            if (isMine) ">" else " ", t.symbol, t.statusWord,
+            DayTime.clock(t.planned), DayTime.clock(t.planned.minusMinutes(lead)),
+        ) to if (isMine) palette.accent else palette.muted
+        return colored(listOfNotNull(p.trainBefore?.let { row(it, false) }, row(mine.train, true)) + p.trainsAfter.map { row(it, false) })
     }
 
     /**
@@ -291,7 +312,6 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Sign-in steps and the last page text, to send over if something doesn't work. No passwords or cookies. */
     /**
      * Hands the board to an AI chat app of your choosing (Share → Claude, ChatGPT…), with the rules
      * and this app's estimate. Only when you tap it; co-workers' initials are left out.
@@ -325,6 +345,7 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** Sign-in steps and the last page text, to send over if something doesn't work. No passwords or cookies. */
     private fun shareDebug() {
         val store = Store(this)
         val text = buildString {

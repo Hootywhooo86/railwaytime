@@ -7,7 +7,7 @@ import app.railwaytime.core.BoardSnapshot
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Everything stays on the phone, in the app's private preferences. */
+/** The app's private preferences, on the phone. Only [LiveBoard] sends anything out, and only when you turn it on. */
 class Store(context: Context) {
     companion object {
         val WIDGET_TEXT_STEPS = -4..3
@@ -174,6 +174,22 @@ class Store(context: Context) {
     var awayMainline: Boolean
         get() = prefs.getBoolean("away_mainline", false)
         set(v) = prefs.edit().putBoolean("away_mainline", v).apply()
+
+    /** Live AI connection (see [LiveBoard]): off by default. */
+    var liveOn: Boolean
+        get() = prefs.getBoolean("live_on", false)
+        set(v) = prefs.edit().putBoolean("live_on", v).apply()
+    /** This phone's own key for sending, once paired. */
+    var livePhoneKey: String?
+        get() = prefs.getString("live_phone_key", null)
+        set(v) = prefs.edit().putString("live_phone_key", v).apply()
+    /** The key inside the link you give your AI. */
+    var liveReadKey: String?
+        get() = prefs.getString("live_read_key", null)
+        set(v) = prefs.edit().putString("live_read_key", v).apply()
+    var liveStatus: String?
+        get() = prefs.getString("live_status", null)
+        set(v) = prefs.edit().putString("live_status", v).apply()
 
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?

@@ -93,6 +93,7 @@ object Duty {
             BoardAlerts.Reminder.arm(context)
         }
         Widget.updateAll(context)
+        LiveBoard.sync(context)
     }
 
     fun toggle(context: Context) = set(context, !Store(context).onDuty)

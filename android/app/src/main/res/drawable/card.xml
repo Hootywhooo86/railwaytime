@@ -1,4 +1,5 @@
+<!-- Plain fallback; Themer draws the pixel version (PixelBox) in your colours. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/panel" />
-    <corners android:radius="10dp" />
+    <stroke android:width="2dp" android:color="#26264A" />
 </shape>
