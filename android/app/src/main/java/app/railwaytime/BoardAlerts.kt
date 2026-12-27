@@ -40,6 +40,7 @@ object BoardAlerts {
         val old = store.snapshot()
         val before = store.pageText
         store.saveBoard(text, url)
+        Trips.onBoard(store)
         Duty.checkWorking(context)
         context.getSystemService(NotificationManager::class.java).run { cancel(ID_STALE); cancel(ID_SIGN_IN) } // fresh board now
         val now = RailClock.boardNow(store.settings, Instant.now())
@@ -49,7 +50,11 @@ object BoardAlerts {
 
         if (old != null && before != text) {
             if (old.isUsable && new.isUsable) {
-                BoardWatch.compare(old, new, now, lead).forEach { a ->
+                // A train that keeps sliding: say so, so you don't get up for nothing.
+                val sliding = Predictor.predict(new, now, lead).myTrain?.let { m -> store.tracks.firstOrNull { it.label == m.train.label }?.note }
+                BoardWatch.compare(old, new, now, lead).map { a ->
+                    if (sliding != null && a.kind in listOf(BoardWatch.Kind.TRAIN_CHANGED, BoardWatch.Kind.ORDERED)) a.copy(body = "${a.body} $sliding.") else a
+                }.forEach { a ->
                     store.log("alert: ${a.title} — ${a.body}")
                     val aboutTrain = a.kind == BoardWatch.Kind.TRAIN_CHANGED || a.kind == BoardWatch.Kind.ORDERED
                     val rank = when (a.kind) {

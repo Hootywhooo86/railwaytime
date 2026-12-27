@@ -17,6 +17,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import app.railwaytime.core.DayTime
+import app.railwaytime.core.Outlook
 import app.railwaytime.core.RailClock
 import java.time.Instant
 
@@ -49,6 +50,8 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.btn_duty).setOnClickListener { Duty.toggle(this); render() }
         findViewById<TextView>(R.id.away).setOnClickListener { pickTieUp() }
+        findViewById<Button>(R.id.trip_ask).setOnClickListener { askTrip() }
+        findViewById<View>(R.id.picasso).setOnClickListener { explainPicasso() }
         findViewById<Button>(R.id.btn_signin).setOnClickListener {
             // CN refusing the in-app browser? Go the quick way instead of a slow, failing sign-in.
             if (Store(this).status == Store.Status.BLOCKED) {
@@ -168,6 +171,8 @@ class MainActivity : Activity() {
         put(R.id.train_heading, if (s.prediction?.myTrain?.sure == true) "YOUR TRAIN" else "YOUR LIKELY TRAIN")
         put(R.id.train_name, s.prediction?.myTrain?.train?.symbol ?: s.train)
         put(R.id.train_call, s.trainSub)
+        showOutlook(s)
+        findViewById<View>(R.id.trip_ask).visibility = if (Trips.question(store) != null) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.train).apply {
             text = trainTable(s)
             visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
@@ -207,6 +212,77 @@ class MainActivity : Activity() {
                 c.location?.let { "Location $it" },
             ).joinToString("\n")
         } ?: "Sign in to IVRM to load your board."
+    }
+
+    /** How sure it is, how early or late it could come, and how the app has done so far. */
+    private fun showOutlook(s: Summary) {
+        val o = s.outlook
+        val now = RailClock.boardNow(Store(this).settings, Instant.now())
+        val palette = Themer.current(this)
+        val grade = o?.takeIf { s.prediction?.myTrain != null }?.grade
+        findViewById<TextView>(R.id.grade).apply {
+            visibility = if (grade != null) View.VISIBLE else View.GONE
+            text = grade?.name
+            setTextColor(when (grade) { Outlook.Grade.SOLID -> palette.accent2; Outlook.Grade.SHAKY -> palette.alert; else -> palette.accent })
+        }
+        findViewById<TextView>(R.id.grade_why).apply {
+            visibility = if (o != null) View.VISIBLE else View.GONE
+            text = listOfNotNull(o?.why, s.sliding?.let { "$it." }?.takeIf { o?.why?.contains(it) != true }).joinToString("\n")
+        }
+        val range = o != null && o.hasRange && (o.likely != null || o.earliest != null)
+        findViewById<View>(R.id.range).visibility = if (range) View.VISIBLE else View.GONE
+        fun put(id: Int, sub: Int, t: java.time.LocalDateTime?, more: Boolean = false) {
+            findViewById<TextView>(id).text = t?.let { DayTime.clock(it) + if (more) "+" else "" } ?: "—"
+            findViewById<TextView>(sub).text = t?.let { DayTime.dayWord(now, it) } ?: "past lineup"
+        }
+        if (range) {
+            put(R.id.r_early, R.id.r_early_sub, o!!.earliest)
+            put(R.id.r_likely, R.id.r_likely_sub, o.likely)
+            put(R.id.r_late, R.id.r_late_sub, o.latest, more = o.openEnded)
+        }
+        val learned = Trips.learned(Store(this))
+        val record = if (learned.trips == 0) null else
+            "I've had your train right ${learned.right} of ${learned.trips} times, 6 hours ahead."
+        findViewById<TextView>(R.id.range_note).apply {
+            text = listOfNotNull("Call times. Early if people ahead drop off, late if trains slide or get cancelled.".takeIf { range }, record).joinToString("\n")
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        }
+        val show = Store(this).picasso && o != null
+        findViewById<View>(R.id.picasso_block).visibility = if (show) View.VISIBLE else View.GONE
+        if (show) findViewById<PicassoView>(R.id.picasso).show(Picasso.of(s.prediction!!, o!!, now))
+    }
+
+    private fun askTrip() {
+        val store = Store(this)
+        val trains = Trips.question(store) ?: return
+        val lead = store.settings.callLeadMin.toLong()
+        val rows = trains.map { "${it.label.substringBefore(' ')} · Call ${DayTime.clock(it.last.minusMinutes(lead))}" } + "Another train" + "I didn't go out"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Which train did you get?")
+            .setItems(rows.toTypedArray()) { _, i ->
+                when (i) {
+                    in trains.indices -> Trips.answer(store, trains[i])
+                    trains.size -> Trips.answer(store, null)
+                    else -> store.askTripAt = null
+                }
+                render()
+            }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun explainPicasso() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("How to read it")
+            .setMessage(
+                "It's your board, painted fresh every time it changes.\n\n" +
+                    "THE FACE: straight and smiling = your train is solid. The more it falls apart, the shakier the guess.\n\n" +
+                    "THE EYES: both shut = over 6 hours to your call, go to sleep. One open = 2 to 6 hours. Both wide open = under 2 hours.\n\n" +
+                    "THE BRIGHT SHARDS: everyone ahead of you. The button colour (REFRESH NOW) = available, grey = holding a turn, the alert colour (ON DUTY) = spare turn.",
+            )
+            .setPositiveButton("Got it", null)
+            .setNegativeButton("Hide it") { _, _ -> Store(this).picasso = false; render() }
+            .show()
     }
 
     @Deprecated("Deprecated in Java")

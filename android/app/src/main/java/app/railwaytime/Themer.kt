@@ -56,6 +56,7 @@ object Themer {
         box(v, p)
         if (v is PixelClockView) v.palette = p
         if (v is PixelSceneView) v.palette = p
+        if (v is PicassoView) v.palette = p
         if (v is ViewGroup) for (i in 0 until v.childCount) recolor(v.getChildAt(i), m, p)
     }
 

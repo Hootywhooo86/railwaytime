@@ -133,6 +133,21 @@
         <TextView style="@style/Label" android:text="…after this many minutes without a fresh board" />
         <EditText android:id="@+id/set_stale_min" style="@style/Field" android:inputType="number" />
 
+        <TextView style="@style/Heading" android:text="PREDICTIONS" />
+        <TextView android:id="@+id/trips_note" style="@style/Note" android:layout_marginTop="0dp" />
+        <Button
+            android:id="@+id/trips_forget"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Forget trip history" />
+        <CheckBox
+            android:id="@+id/set_picasso"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Paint my board as a Picasso" />
+
         <TextView android:id="@+id/live_heading" style="@style/Heading" android:text="LIVE AI CONNECTION" />
         <TextView
             style="@style/Note"

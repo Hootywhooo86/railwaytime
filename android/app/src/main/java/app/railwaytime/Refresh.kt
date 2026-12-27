@@ -78,6 +78,7 @@ object Duty {
         val store = Store(context)
         // Coming off duty = tied up: the 14 h / 18 h away-from-home clocks start here.
         if (store.onDuty && !onDuty) store.tieUpAt = System.currentTimeMillis()
+        if (onDuty && !store.onDuty) Trips.onDuty(store)
         store.onDuty = onDuty
         if (onDuty) {
             RefreshScheduler.cancel(context)

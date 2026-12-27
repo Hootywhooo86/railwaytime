@@ -113,6 +113,14 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <Button
+                android:id="@+id/trip_ask"
+                style="@style/PixelButtonWide"
+                android:layout_marginTop="14dp"
+                android:lineSpacingExtra="6dp"
+                android:text="WHICH TRAIN DID YOU GET?\nTAP TO TEACH THE APP"
+                android:visibility="gone" />
+
             <TextView android:id="@+id/train_heading" style="@style/Heading" android:text="YOUR LIKELY TRAIN" />
             <LinearLayout
                 android:layout_width="match_parent"
@@ -135,6 +143,49 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:textSize="21sp" />
+                <TextView
+                    android:id="@+id/grade"
+                    style="@style/Pixel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/grade_why"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textSize="19sp" />
+                <LinearLayout
+                    android:id="@+id/range"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView style="@style/TileLabel" android:text="EARLIEST" />
+                        <TextView android:id="@+id/r_early" style="@style/TileValue" android:textSize="14sp" />
+                        <TextView android:id="@+id/r_early_sub" style="@style/TileSub" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView style="@style/TileLabel" android:text="LIKELY" />
+                        <TextView android:id="@+id/r_likely" style="@style/TileValue" android:textSize="14sp" />
+                        <TextView android:id="@+id/r_likely_sub" style="@style/TileSub" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView style="@style/TileLabel" android:text="LATEST" />
+                        <TextView android:id="@+id/r_late" style="@style/TileValue" android:textSize="14sp" />
+                        <TextView android:id="@+id/r_late_sub" style="@style/TileSub" />
+                    </LinearLayout>
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/range_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/muted"
+                    android:textSize="16sp" />
                 <TextView
                     android:id="@+id/train"
                     android:layout_width="match_parent"
@@ -221,6 +272,18 @@
                 android:layout_marginTop="8dp"
                 android:tag="accent2"
                 android:text="REFRESH NOW" />
+
+            <LinearLayout
+                android:id="@+id/picasso_block"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView style="@style/Heading" android:text="YOUR BOARD, BY PICASSO" />
+                <app.railwaytime.PicassoView
+                    android:id="@+id/picasso"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
 
             <TextView style="@style/Heading" android:text="AHEAD OF YOU" />
             <TextView android:id="@+id/board" style="@style/Mono" />

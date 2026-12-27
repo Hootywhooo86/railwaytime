@@ -9,6 +9,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import app.railwaytime.core.DayTime
+import app.railwaytime.core.Outlook
 import app.railwaytime.core.PoolTrain
 import app.railwaytime.core.Prediction
 import app.railwaytime.core.Predictor
@@ -56,6 +57,9 @@ data class Summary(
     val updated: String,
     val needsAttention: Boolean,
     val prediction: Prediction? = null,
+    val outlook: Outlook? = null,
+    /** "Pushed back 3 times, 2h40 so far", about your likely train. */
+    val sliding: String? = null,
 ) {
     companion object {
         private const val STALE_MS = 60 * 60_000L
@@ -70,7 +74,8 @@ data class Summary(
             val instant = Instant.now()
             val now = RailClock.boardNow(settings, instant)
             val lead = settings.callLeadMin.toLong()
-            val p = store.snapshot()?.let { Predictor.predict(it, now, lead) }
+            val board = store.snapshot()
+            val p = board?.let { Predictor.predict(it, now, lead) }
 
             val updatedAt = store.fetchedAt.takeIf { it > 0 }?.let {
                 DayTime.clock(LocalDateTime.ofInstant(Instant.ofEpochMilli(it), settings.homeZone))
@@ -141,6 +146,8 @@ data class Summary(
                 updated = updated,
                 needsAttention = attention,
                 prediction = p,
+                outlook = Outlook.of(board, now, lead, Trips.learned(store), store.tracks),
+                sliding = mine?.let { m -> store.tracks.firstOrNull { it.label == m.train.label }?.note },
             )
         }
     }
@@ -277,7 +284,7 @@ object Widget {
         label(R.id.lbl_before, "BEFORE YOU")
         label(R.id.lbl_rest, "YOUR REST")
         label(R.id.lbl_next, "NEXT OFF REST")
-        label(R.id.lbl_train, if (s.prediction?.myTrain?.sure == true) "YOUR TRAIN" else "LIKELY TRAIN")
+        label(R.id.lbl_train, if (s.prediction?.myTrain?.sure == true) "YOUR TRAIN" else "LIKELY TRAIN" + (s.outlook?.takeIf { s.prediction?.myTrain != null && it.grade != Outlook.Grade.LIKELY }?.let { " · ${it.grade}" } ?: ""))
         value(R.id.v_position, s.position, 20f)
         sub(R.id.sub_pos, "on board")
         value(R.id.v_ahead, s.ahead, 20f)

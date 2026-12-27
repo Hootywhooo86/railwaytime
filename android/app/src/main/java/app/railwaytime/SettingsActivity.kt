@@ -84,6 +84,22 @@ class SettingsActivity : Activity() {
         toggle(R.id.set_heads_up_alerts, { store.headsUpAlerts }) { store.headsUpAlerts = it }
         toggle(R.id.set_sign_in_alerts, { store.signInAlerts }) { store.signInAlerts = it }
         toggle(R.id.set_stale_alerts, { store.staleAlerts }) { store.staleAlerts = it }
+        toggle(R.id.set_picasso, { store.picasso }) { store.picasso = it }
+        fun showTrips() {
+            val l = Trips.learned(store)
+            findViewById<TextView>(R.id.trips_note).text =
+                "The app remembers train times, its own guesses and which train you got, to guess better. It stays on this phone, with no names or initials.\n\n" +
+                    "So far: ${l.trips} of your trips (used from ${app.railwaytime.core.TripLog.ENOUGH_TRIPS}) and ${l.slides} trains watched (used from ${app.railwaytime.core.TripLog.ENOUGH_SLIDES})."
+        }
+        showTrips()
+        findViewById<Button>(R.id.trips_forget).setOnClickListener {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Forget trip history?")
+                .setMessage("The app starts learning again from nothing.")
+                .setPositiveButton("Forget") { _, _ -> store.forgetTrips(); showTrips() }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
         toggle(R.id.set_away_branch, { store.awayBranch }) { store.awayBranch = it; Widget.updateAll(this) }
         toggle(R.id.set_away_mainline, { store.awayMainline }) { store.awayMainline = it; Widget.updateAll(this) }
         findViewById<Button>(R.id.big_test).setOnClickListener {

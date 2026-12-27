@@ -5,7 +5,11 @@ import app.railwaytime.core.AppSettings
 import app.railwaytime.core.BoardParser
 import app.railwaytime.core.BoardSnapshot
 import app.railwaytime.core.OrderWatch
+import app.railwaytime.core.Guess
 import app.railwaytime.core.RailClock
+import app.railwaytime.core.TrainTrack
+import app.railwaytime.core.Trip
+import app.railwaytime.core.TripLog
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -217,6 +221,38 @@ class Store(context: Context) {
     var liveReadAt: Long
         get() = prefs.getLong("live_read_at", 0)
         set(v) = prefs.edit().putLong("live_read_at", v).apply()
+
+    /** The trip history (see [TripLog]): on this phone only, never backed up or sent. */
+    var tracks: List<TrainTrack>
+        get() = TripLog.readTracks(prefs.getString("trip_tracks", null))
+        set(v) = prefs.edit().putString("trip_tracks", TripLog.writeTracks(v)).apply()
+    var guesses: List<Guess>
+        get() = TripLog.readGuesses(prefs.getString("trip_guesses", null))
+        set(v) = prefs.edit().putString("trip_guesses", TripLog.writeGuesses(v)).apply()
+    var trips: List<Trip>
+        get() = TripLog.readTrips(prefs.getString("trip_trips", null))
+        set(v) = prefs.edit().putString("trip_trips", TripLog.writeTrips(v)).apply()
+    var slides: List<Long>
+        get() = prefs.getString("trip_slides", "")!!.split(',').mapNotNull { it.toLongOrNull() }
+        set(v) = prefs.edit().putString("trip_slides", v.joinToString(",")).apply()
+    /** You went on duty and the app doesn't know for which train: when (board time), and the trains it could be. */
+    var askTripAt: LocalDateTime?
+        get() = prefs.getString("trip_ask_at", null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        set(v) = prefs.edit().putString("trip_ask_at", v?.toString()).apply()
+    var askTripTrains: List<TrainTrack>
+        get() = TripLog.readTracks(prefs.getString("trip_ask_trains", null))
+        set(v) = prefs.edit().putString("trip_ask_trains", TripLog.writeTracks(v)).apply()
+
+    fun forgetTrips() {
+        val edit = prefs.edit()
+        listOf("trip_tracks", "trip_guesses", "trip_trips", "trip_slides", "trip_ask_at", "trip_ask_trains").forEach(edit::remove)
+        edit.apply()
+    }
+
+    /** The Picasso painted from your board. */
+    var picasso: Boolean
+        get() = prefs.getBoolean("picasso", true)
+        set(v) = prefs.edit().putBoolean("picasso", v).apply()
 
     /** The device certificate you picked for CN, reused by background refreshes. */
     var certAlias: String?
