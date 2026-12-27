@@ -39,6 +39,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.railwaytime.core.AppSettings
 import app.railwaytime.core.RailClock
+import app.railwaytime.core.SignInCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -246,7 +247,17 @@ object Refresher {
         Widget.updateAll(context)
         store.log("refresh ($via): ${CnWeb.safeUrl(store.boardUrl ?: store.settings.sharepointUrl)}")
         try {
-            when (val r = IvrmFetcher.fetch(context, store.boardUrl, store.settings, manual)) {
+            val r = IvrmFetcher.fetch(context, store.boardUrl, store.settings, manual)
+            val read = when (r) {
+                is IvrmFetcher.Result.Board -> null
+                IvrmFetcher.Result.SignIn -> SignInCheck.Read.SIGN_IN_PAGE
+                IvrmFetcher.Result.Blocked -> SignInCheck.Read.REFUSED
+                is IvrmFetcher.Result.Failed -> SignInCheck.Read.NO_BOARD
+            }
+            val online = online(context)
+            if (read != null && online && !manual) store.misses++
+            val verdict = read?.let { SignInCheck.verdict(it, online, store.misses) } ?: SignInCheck.Verdict.WAIT
+            when (r) {
                 is IvrmFetcher.Result.Board -> {
                     BoardAlerts.save(context, r.text, r.url)
                     store.log("refresh: board updated")
@@ -256,7 +267,8 @@ object Refresher {
                     store.log("refresh: IVRM visit expired or signed out — tap ⟳ (or update from Chrome)")
                 }
                 is IvrmFetcher.Result.Failed -> {
-                    store.setStatus(Store.Status.ERROR, r.reason)
+                    if (verdict == SignInCheck.Verdict.PROBABLY_EXPIRED) store.setStatus(Store.Status.SIGN_IN)
+                    else store.setStatus(Store.Status.ERROR, if (online) r.reason else "No internet connection")
                     store.log("refresh failed: ${r.reason}")
                 }
                 IvrmFetcher.Result.Blocked -> {
@@ -264,10 +276,17 @@ object Refresher {
                     store.log("refresh: IVRM answered 403 (blocked) — pausing automatic refresh")
                 }
             }
+            if (verdict != SignInCheck.Verdict.WAIT) BoardAlerts.signInNeeded(context, verdict, asked = manual)
         } finally {
             store.refreshing = false
             Widget.updateAll(context)
         }
+    }
+
+    private fun online(context: Context): Boolean {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        return cm.getNetworkCapabilities(cm.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
     const val CHANNEL = "refresh"
@@ -393,8 +412,8 @@ object IvrmFetcher {
             if (direct == Result.Blocked && !manual) return direct // refused: say so, and leave CN alone for a while
             val why = if (direct is Result.Failed) direct.reason else "IVRM answered 403"
             if (!manual) {
-                store.log("refresh: IVRM page didn't show the board ($why) — tap ⟳ to start a fresh visit")
-                return Result.SignIn
+                store.log("refresh: IVRM page didn't show the board ($why)")
+                return Result.Failed(why)
             }
             store.log("refresh: saved IVRM page didn't show the board ($why); going via SharePoint")
         }

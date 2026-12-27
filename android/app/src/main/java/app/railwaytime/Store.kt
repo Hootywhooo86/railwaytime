@@ -50,6 +50,7 @@ class Store(context: Context) {
             .putString("page_text", text)
             .putLong("fetched_at", now)
             .putString("status", Status.OK.name)
+            .putInt("misses", 0)
             .remove("status_detail")
             .putLong("status_at", now)
             .apply()
@@ -165,6 +166,17 @@ class Store(context: Context) {
     var sentRestUp: String?
         get() = prefs.getString("sent_rest_up", null)
         set(v) = prefs.edit().putString("sent_rest_up", v).apply()
+    /** Full-screen alert when CN needs you to sign in again; sent once per board (its read time). */
+    var signInAlerts: Boolean
+        get() = prefs.getBoolean("sign_in_alerts", true)
+        set(v) = prefs.edit().putBoolean("sign_in_alerts", v).apply()
+    var signInSentFor: Long
+        get() = prefs.getLong("sign_in_sent_for", 0)
+        set(v) = prefs.edit().putLong("sign_in_sent_for", v).apply()
+    /** Background reads in a row, with internet, that didn't get the board. */
+    var misses: Int
+        get() = prefs.getInt("misses", 0)
+        set(v) = prefs.edit().putInt("misses", v).apply()
     var staleSentFor: Long
         get() = prefs.getLong("stale_sent_for", 0)
         set(v) = prefs.edit().putLong("stale_sent_for", v).apply()

@@ -88,7 +88,8 @@ class IvrmActivity : Activity() {
 
         // The way that works: SharePoint (sign in if asked), then Mobile Crew, opened for you.
         // Going straight to a saved IVRM address fails once that IVRM visit has expired.
-        main.loadUrl(settings.sharepointUrl)
+        if (intent.getStringExtra(EXTRA_SIGN_IN) == BoardAlerts.SignIn.FRESH.name) signInFresh()
+        else main.loadUrl(settings.sharepointUrl)
     }
 
     private fun setUp(view: WebView) {
@@ -185,7 +186,10 @@ class IvrmActivity : Activity() {
                 CookieManager.getInstance().flush()
                 Widget.updateAll(this)
                 RefreshScheduler.scheduleNext(this)
-                status.text = "Board saved ✓ — widget updated. Tap Done."
+                if (intent.hasExtra(EXTRA_SIGN_IN)) {
+                    status.text = "Signed in ✓ Your board is updating again."
+                    handler.postDelayed({ if (!isFinishing) finish() }, 2_000)
+                } else status.text = "Board saved ✓ — widget updated. Tap Done."
                 return@readBoard
             }
             // Board shown inside the page from another site: open it directly.
@@ -302,6 +306,14 @@ class IvrmActivity : Activity() {
             pages.size > 1 -> closePage(top)
             else -> super.onBackPressed()
         }
+    }
+
+    companion object {
+        private const val EXTRA_SIGN_IN = "sign_in"
+
+        /** Opened by the sign-in alert: closes by itself once the board has been read. */
+        fun fromAlert(context: android.content.Context, how: BoardAlerts.SignIn): Intent =
+            Intent(context, IvrmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_SIGN_IN, how.name)
     }
 
     override fun onDestroy() {

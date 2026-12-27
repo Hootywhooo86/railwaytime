@@ -82,6 +82,7 @@ class SettingsActivity : Activity() {
         toggle(R.id.set_next_out_alerts, { store.nextOutAlerts }) { store.nextOutAlerts = it }
         toggle(R.id.set_rest_up_alerts, { store.restUpAlerts }) { store.restUpAlerts = it }
         toggle(R.id.set_heads_up_alerts, { store.headsUpAlerts }) { store.headsUpAlerts = it }
+        toggle(R.id.set_sign_in_alerts, { store.signInAlerts }) { store.signInAlerts = it }
         toggle(R.id.set_stale_alerts, { store.staleAlerts }) { store.staleAlerts = it }
         toggle(R.id.set_away_branch, { store.awayBranch }) { store.awayBranch = it; Widget.updateAll(this) }
         toggle(R.id.set_away_mainline, { store.awayMainline }) { store.awayMainline = it; Widget.updateAll(this) }

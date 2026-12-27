@@ -30,6 +30,10 @@ object BoardAlerts {
     private const val ID_REST_UP = 111
     private const val ID_NEXT_OUT = 112
     private const val ID_STALE = 113
+    private const val ID_SIGN_IN = 114
+
+    /** What the alert's SIGN IN button does: open CN's sign-in, or clear the old sign-in first. */
+    enum class SignIn { NORMAL, FRESH }
 
     fun save(context: Context, text: String, url: String?) {
         val store = Store(context)
@@ -37,7 +41,7 @@ object BoardAlerts {
         val before = store.pageText
         store.saveBoard(text, url)
         Duty.checkWorking(context)
-        context.getSystemService(NotificationManager::class.java).cancel(ID_STALE) // fresh board now
+        context.getSystemService(NotificationManager::class.java).run { cancel(ID_STALE); cancel(ID_SIGN_IN) } // fresh board now
         val now = RailClock.boardNow(store.settings, Instant.now())
         val lead = store.settings.callLeadMin.toLong()
         val new = store.snapshot()!!
@@ -87,7 +91,7 @@ object BoardAlerts {
 
     /** Shown only off duty, and only with notification permission. */
     /** [big]: also fill the screen (over the lock screen) when the phone is locked or asleep. */
-    fun post(context: Context, id: Int, title: String, body: String, napButton: Boolean = false, big: Boolean = true) {
+    fun post(context: Context, id: Int, title: String, body: String, napButton: Boolean = false, big: Boolean = true, signIn: SignIn? = null) {
         val store = Store(context)
         if (store.onDuty) return
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -99,7 +103,8 @@ object BoardAlerts {
         val nm = context.getSystemService(NotificationManager::class.java)
         ensureChannel(context)
         val open = PendingIntent.getActivity(
-            context, 3, Intent(context, MainActivity::class.java),
+            context, if (signIn == null) 3 else 5 + signIn.ordinal,
+            signIn?.let { IvrmActivity.fromAlert(context, it) } ?: Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val b = Notification.Builder(context, CHANNEL)
@@ -109,6 +114,7 @@ object BoardAlerts {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
+        if (signIn != null) b.addAction(Notification.Action.Builder(null, "Sign in", open).build())
         if (napButton) {
             val nap = PendingIntent.getActivity(
                 context, 4, Intent(context, NapActivity::class.java),
@@ -122,6 +128,7 @@ object BoardAlerts {
             .putExtra(AlertActivity.EXTRA_TITLE, title)
             .putExtra(AlertActivity.EXTRA_BODY, body)
             .putExtra(AlertActivity.EXTRA_NAP, napButton)
+            .putExtra(AlertActivity.EXTRA_SIGN_IN, signIn?.name)
         if (big && store.bigAlerts) {
             val full = PendingIntent.getActivity(
                 context, 1000 + id, screen,
@@ -181,6 +188,26 @@ object BoardAlerts {
         }, 10_000)
     }
 
+    /** CN needs you to sign in again. Once per expiry, or whenever you [asked] for a refresh yourself. */
+    fun signInNeeded(context: Context, why: app.railwaytime.core.SignInCheck.Verdict, asked: Boolean) {
+        val store = Store(context)
+        val at = store.fetchedAt
+        if (store.onDuty || !store.signInAlerts || (!asked && (at == 0L || store.signInSentFor == at))) return
+        store.signInSentFor = at
+        val refused = why == app.railwaytime.core.SignInCheck.Verdict.REFUSED
+        val title = when (why) {
+            app.railwaytime.core.SignInCheck.Verdict.EXPIRED -> "CN sign-in expired"
+            app.railwaytime.core.SignInCheck.Verdict.REFUSED -> "CN refused the old sign-in"
+            else -> "CN sign-in has probably expired"
+        }
+        val last = if (at == 0L) "" else "Your board stopped updating at ${DayTime.clock(RailClock.railNow(store.settings, Instant.ofEpochMilli(at)))} railtime. "
+        store.log("alert: $title")
+        post(
+            context, ID_SIGN_IN, title, "${last}Sign in again to keep your train and call alerts right.",
+            signIn = if (refused) SignIn.FRESH else SignIn.NORMAL,
+        )
+    }
+
     /** Checked every 15 minutes while off duty: no fresh board means no alerts, so say so. */
     fun checkStale(context: Context) {
         val store = Store(context)
@@ -190,12 +217,16 @@ object BoardAlerts {
         store.staleSentFor = at
         val last = DayTime.clock(LocalDateTime.ofInstant(Instant.ofEpochMilli(at), store.settings.homeZone))
         val fix = when (store.status) {
-            Store.Status.BLOCKED -> "CN is blocking the app's browser: update from Chrome (wdiw)."
-            Store.Status.SIGN_IN -> "The IVRM visit expired: tap ⟳ to sign in again."
+            Store.Status.BLOCKED -> "CN refused the page: sign in again, or update from Chrome."
+            Store.Status.SIGN_IN -> "Your CN sign-in expired: sign in again."
             else -> "Tap ⟳, or update from Chrome."
         }
         store.log("alert: board out of date (last $last)")
-        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix")
+        post(context, ID_STALE, "Board not updated since $last", "Alerts can't work without a fresh board. $fix", signIn = when (store.status) {
+            Store.Status.SIGN_IN -> SignIn.NORMAL
+            Store.Status.BLOCKED -> SignIn.FRESH
+            else -> null
+        })
     }
 
     /** Call heads-up and rest's up: exact alarms at the right moment, worked out again when they fire. */

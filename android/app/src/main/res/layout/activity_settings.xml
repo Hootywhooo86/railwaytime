@@ -119,6 +119,12 @@
         <EditText android:id="@+id/set_heads_up_min" style="@style/Field" android:inputType="number" />
 
         <CheckBox
+            android:id="@+id/set_sign_in_alerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tell me when CN needs me to sign in again" />
+        <CheckBox
             android:id="@+id/set_stale_alerts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

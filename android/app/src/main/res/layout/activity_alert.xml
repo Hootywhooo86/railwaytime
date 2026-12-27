@@ -16,6 +16,7 @@
         android:importantForAccessibility="no" />
 
     <TextView
+        android:id="@+id/alert_heading"
         style="@style/Pixel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
