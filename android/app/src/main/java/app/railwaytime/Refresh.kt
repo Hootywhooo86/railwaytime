@@ -19,14 +19,12 @@ import android.webkit.WebChromeClient
 import android.os.Looper
 import android.os.SystemClock
 import android.webkit.ClientCertRequest
-import android.webkit.CookieManager
 import android.net.http.SslError
 import android.webkit.HttpAuthHandler
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.work.CoroutineWorker
@@ -40,8 +38,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.railwaytime.core.AppSettings
-import app.railwaytime.core.BoardParser
-import app.railwaytime.core.PageText
 import app.railwaytime.core.RailClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +50,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.json.JSONTokener
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -376,33 +370,6 @@ object IvrmFetcher {
 
     fun isSignInUrl(url: String?): Boolean = url != null && SIGN_IN_HOSTS.any { url.contains(it, ignoreCase = true) }
 
-    /**
-     * Fast path: one plain request with your saved cookies. Works when the server sends the
-     * board in the page itself (no scripts needed); otherwise null and the WebView takes over.
-     * Redirects aren't followed, so a sign-in redirect also falls back to the WebView.
-     */
-    private suspend fun quickFetch(context: Context, url: String): Result? {
-        val cookies = CookieManager.getInstance().getCookie(url) ?: return null
-        val agent = WebSettings.getDefaultUserAgent(context).replace("; wv", "")
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                val c = URL(url).openConnection() as HttpURLConnection
-                try {
-                    c.instanceFollowRedirects = false
-                    c.connectTimeout = 8_000
-                    c.readTimeout = 10_000
-                    c.setRequestProperty("Cookie", cookies)
-                    c.setRequestProperty("User-Agent", agent)
-                    if (c.responseCode != 200) return@runCatching null
-                    val text = PageText.fromHtml(c.inputStream.bufferedReader().use { it.readText() })
-                    if (BoardParser.looksLikeBoard(text)) Result.Board(text, url) else null
-                } finally {
-                    c.disconnect()
-                }
-            }.getOrNull()
-        }
-    }
-
     /** Decodes evaluateJavascript's JSON string result. */
     fun decodeJs(json: String?): String = runCatching { JSONTokener(json).nextValue() as? String }.getOrNull() ?: ""
 
@@ -420,7 +387,6 @@ object IvrmFetcher {
     suspend fun fetch(context: Context, boardUrl: String?, settings: AppSettings, manual: Boolean): Result {
         val store = Store(context)
         if (boardUrl != null) {
-            quickFetch(context, boardUrl)?.let { return it }
             // Short wait: when the saved IVRM visit has expired the page just hangs.
             val direct = browse(context, boardUrl, followMobileCrew = false, timeoutMs = 15_000)
             if (direct !is Result.Failed && direct != Result.Blocked) return direct
@@ -587,10 +553,7 @@ object IvrmFetcher {
                     )
                 }
             } finally {
-                views.forEach {
-                    it.stopLoading()
-                    it.destroy()
-                }
+                views.forEach(CnWeb::close)
             }
         }
 }

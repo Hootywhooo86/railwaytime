@@ -45,6 +45,9 @@ class IvrmActivity : Activity() {
     private var autoCrew = true
     /** Already fell back from a failed IVRM load to SharePoint (don't loop). */
     private var fellBack = false
+    /** The address that just failed, and when: Android then "loads" its own error page under it. */
+    private var failedUrl: String? = null
+    private var failedAt = 0L
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var sharepointUrl: String
 
@@ -116,6 +119,7 @@ class IvrmActivity : Activity() {
             !CnWeb.isWebUrl(request.url.toString()) // ignore app links (intent:, ms-…:)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            if (justFailed(url)) return // the error page: keep saying what went wrong
             log("open ${CnWeb.safeUrl(url)}")
             status.text = if (IvrmFetcher.isSignInUrl(url)) "Sign in with your CN account" else "Loading ${hostOf(url)}…"
         }
@@ -128,18 +132,20 @@ class IvrmActivity : Activity() {
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) {
+            if (request.isForMainFrame && !justFailed(request.url.toString())) {
+                failed(request)
                 log("error ${CnWeb.safeUrl(request.url.toString())}: ${error.description} (${error.errorCode})")
                 status.text = "Couldn't load ${request.url.host}: ${error.description} (${error.errorCode})"
-                ivrmFailed(request.url.host)
+                ivrmFailed(request.url.host, "error ${error.errorCode}")
             }
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
             if (request.isForMainFrame && response.statusCode >= 400) {
+                failed(request)
                 log("HTTP ${response.statusCode} ${CnWeb.safeUrl(request.url.toString())}")
                 status.text = "${request.url.host} answered HTTP ${response.statusCode} ${response.reasonPhrase.orEmpty()}"
-                ivrmFailed(request.url.host)
+                ivrmFailed(request.url.host, "HTTP ${response.statusCode}")
             }
         }
 
@@ -160,6 +166,13 @@ class IvrmActivity : Activity() {
             CnWeb.answerClientCert(this@IvrmActivity, request, this@IvrmActivity)
         }
     }
+
+    private fun failed(request: WebResourceRequest) {
+        failedUrl = request.url.toString()
+        failedAt = android.os.SystemClock.uptimeMillis()
+    }
+
+    private fun justFailed(url: String?) = url == failedUrl && android.os.SystemClock.uptimeMillis() - failedAt < 3_000
 
     private fun capture(view: WebView) {
         val mine = (loads[view] ?: 0) + 1
@@ -211,11 +224,11 @@ class IvrmActivity : Activity() {
      * the saved IVRM visit has expired. Start a fresh one the way Chrome effectively does —
      * SharePoint → Mobile Crew — once, so it can't loop.
      */
-    private fun ivrmFailed(host: String?) {
+    private fun ivrmFailed(host: String?, why: String) {
         if (host?.contains("ivrm", ignoreCase = true) != true) return
         if (fellBack) {
             // Even a fresh visit from SharePoint is refused: CN's security doesn't let this browser in.
-            status.text = "CN is blocking this in-app browser (403). Use UPDATE FROM CHROME on the main screen."
+            status.text = "CN didn't let this app's browser in ($why). Nothing was read. Tap CHROME to see your board there."
             return
         }
         fellBack = true
@@ -232,7 +245,7 @@ class IvrmActivity : Activity() {
         if (view == pages.first() || !pages.remove(view)) return
         loads.remove(view)
         frame.removeView(view)
-        view.destroy()
+        CnWeb.close(view)
         status.text = "${hostOf(top.url)}"
     }
 
@@ -274,7 +287,7 @@ class IvrmActivity : Activity() {
     }
 
     override fun onDestroy() {
-        pages.forEach { it.destroy() }
+        pages.forEach(CnWeb::close)
         super.onDestroy()
     }
 }

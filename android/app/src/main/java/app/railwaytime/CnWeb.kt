@@ -32,12 +32,20 @@ object CnWeb {
         web.settings.domStorageEnabled = true
         web.settings.loadWithOverviewMode = true
         web.settings.useWideViewPort = true
-        // Look like Chrome: some sign-in pages turn away in-app browsers ("; wv").
-        web.settings.userAgentString = WebSettings.getDefaultUserAgent(web.context)
-            .replace("; wv", "")
-            .replace(Regex("""\sVersion/[\d.]+"""), "")
+        // Read only: pages are shown and read, never kept as files. The user agent stays Android's
+        // own, so CN sees this for what it is: an app's built-in browser.
+        web.settings.cacheMode = WebSettings.LOAD_NO_CACHE
+        web.settings.allowFileAccess = false
+        web.setDownloadListener { url, _, _, _, _ -> Store(web.context).log("file not downloaded: ${safeUrl(url)}") }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+    }
+
+    /** Closes a page and clears anything the browser cached from it. Your sign-in stays. */
+    fun close(web: WebView) {
+        web.stopLoading()
+        web.clearCache(true)
+        web.destroy()
     }
 
     /**

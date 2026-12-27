@@ -53,7 +53,7 @@ The railtime alarm clock, for the nap after your call. Open the app → **NAP ST
 
 You sign in yourself inside the app ("Sign in / refresh from IVRM"): it opens CN SharePoint, you sign in (Microsoft + Authenticator as usual) and tap **Mobile Crew**. As soon as the crew board shows, the app reads it, saves it **on the phone only**, and remembers that page's address. Links that open new windows and crew pages embedded in SharePoint are followed automatically; load errors show at the top of the screen.
 
-Background refreshes go straight to the remembered page: first a single quick request with your saved cookies (well under a second when the board is in the page itself), then, if needed, an off-screen WebView with images blocked that reads the board the moment it appears. When CN signs you out, the widget says so and background refreshes stop until you sign in again. Your password is never stored and nothing is sent anywhere except CN.
+Background refreshes go straight to the remembered page: an off-screen WebView with images blocked reads the board the moment it appears. Reading only: no files are downloaded, the browser cache is off and cleared after each visit, and the app doesn't disguise its browser as Chrome. What's kept is the text of the last board, so the widget has something to show. When CN signs you out, the widget says so and background refreshes stop until you sign in again. Your password is never stored and nothing goes anywhere except CN, unless you turn on the live AI connection.
 
 Mobile Crew opens in its own window, so it gets a real second page on top of SharePoint (Back closes it).
 
