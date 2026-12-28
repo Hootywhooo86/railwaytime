@@ -99,7 +99,21 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Themer.apply(this)
+        renewVisit()
         handler.post(tick)
+    }
+
+    /**
+     * The IVRM visit ended and you've opened the app: do what tapping REFRESH NOW does, once per
+     * expiry. Often the CN sign-in itself is still good and that's all it takes.
+     */
+    private fun renewVisit() {
+        val store = Store(this)
+        if (store.onDuty || store.status != Store.Status.SIGN_IN || store.renewedFor == store.fetchedAt) return
+        store.renewedFor = store.fetchedAt
+        store.log("app opened with the visit expired: starting a fresh one")
+        store.refreshing = true
+        RefreshScheduler.refreshNow(this, manual = true)
     }
 
     override fun onPause() {
@@ -156,7 +170,9 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.status).text =
             if (store.status == Store.Status.ERROR || store.status == Store.Status.BLOCKED) {
                 "${s.updated}\nWhy: ${store.statusDetail.orEmpty()}"
-            } else s.updated
+            } else s.updated + (store.signedInSince.takeIf { it > 0 && store.status == Store.Status.OK }?.let {
+                "\nCN sign-in good for ${app.railwaytime.core.Span.text((System.currentTimeMillis() - it) / 60_000)} so far"
+            } ?: "")
         fun put(id: Int, text: CharSequence) { findViewById<TextView>(id).text = text }
         put(R.id.t_pos, s.position)
         put(R.id.t_pos_sub, s.location?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "on board")

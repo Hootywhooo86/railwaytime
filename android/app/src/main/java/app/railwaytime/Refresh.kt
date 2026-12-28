@@ -108,6 +108,8 @@ object RefreshScheduler {
     private const val WORK = "refresh"
     private const val WATCHDOG = "refresh-watchdog"
     private const val BACKUP = "refresh-backup"
+    private const val SIGNAL = "refresh-signal"
+    private const val RETRY_MS = 2 * 60_000L
 
     private fun pending(context: Context, action: String, flags: Int = PendingIntent.FLAG_UPDATE_CURRENT) = PendingIntent.getBroadcast(
         context, action.hashCode(),
@@ -117,13 +119,25 @@ object RefreshScheduler {
 
     private fun everyMs(context: Context) = Store(context).settings.refreshMin.coerceAtLeast(5) * 60_000L
 
+    /** One read came up empty: look once more in two minutes instead of waiting the whole interval. */
+    fun retrySoon(context: Context) = scheduleNext(context, RETRY_MS)
+
+    /** No signal: nothing is tried until there's internet again, then the board is read right away. */
+    fun whenOnline(context: Context) {
+        val request = OneTimeWorkRequestBuilder<RefreshWorker>()
+            .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+            .setInitialDelay(15, TimeUnit.SECONDS) // let the signal settle
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(SIGNAL, ExistingWorkPolicy.KEEP, request)
+    }
+
     /** Arms the next refresh one interval from now. Called when a refresh alarm fires. */
-    fun scheduleNext(context: Context) {
+    fun scheduleNext(context: Context, inMs: Long? = null) {
         val store = Store(context)
         val am = context.getSystemService(AlarmManager::class.java)
         am.cancel(pending(context, ACTION_REFRESH))
         if (!store.onDuty) {
-            val every = everyMs(context)
+            val every = inMs ?: everyMs(context)
             val at = SystemClock.elapsedRealtime() + every
             val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
             if (exact) {
@@ -177,6 +191,7 @@ object RefreshScheduler {
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
         WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG)
         WorkManager.getInstance(context).cancelUniqueWork(BACKUP)
+        WorkManager.getInstance(context).cancelUniqueWork(SIGNAL)
     }
 
     /** [manual]: you asked for it (widget or app), so it also runs while signed out. */
@@ -225,9 +240,31 @@ object Refresher {
     private const val SIGNED_OUT_RETRY_MS = 30 * 60_000L
     private const val BLOCKED_RETRY_MS = 3 * 60 * 60_000L
 
+    /** One read at a time: the timer and a tap could otherwise both be loading CN's page. */
+    private val busy = kotlinx.coroutines.sync.Mutex()
+
     suspend fun run(context: Context, manual: Boolean, via: String) {
+        if (manual) busy.lock() else if (!busy.tryLock()) return
+        try {
+            read(context, manual, via)
+        } finally {
+            busy.unlock()
+        }
+    }
+
+    private suspend fun read(context: Context, manual: Boolean, via: String) {
         val store = Store(context)
         if (store.onDuty) return
+        // You're on the CN page yourself: stay out of the way of your sign-in.
+        if (IvrmActivity.open && !manual) return
+        if (!manual && !online(context)) {
+            store.log("refresh ($via): no signal, waiting for it")
+            store.lastAttemptAt = System.currentTimeMillis()
+            store.setStatusOffline()
+            RefreshScheduler.whenOnline(context)
+            Widget.updateAll(context)
+            return
+        }
         // Signed out: only look again every half hour (or when you tap refresh) until you sign in.
         val signedOutRecently = store.status == Store.Status.SIGN_IN &&
             System.currentTimeMillis() - store.statusAt < SIGNED_OUT_RETRY_MS
@@ -271,6 +308,7 @@ object Refresher {
                     if (verdict == SignInCheck.Verdict.PROBABLY_EXPIRED) store.setStatus(Store.Status.SIGN_IN)
                     else store.setStatus(Store.Status.ERROR, if (online) r.reason else "No internet connection")
                     store.log("refresh failed: ${r.reason}")
+                    if (!manual && online && store.misses == 1) RefreshScheduler.retrySoon(context)
                 }
                 IvrmFetcher.Result.Blocked -> {
                     store.setStatus(Store.Status.BLOCKED, "CN refused the page (HTTP 403). Open SIGN IN and sign in fresh. If CN still refuses, use UPDATE FROM CHROME.")
@@ -407,8 +445,8 @@ object IvrmFetcher {
     suspend fun fetch(context: Context, boardUrl: String?, settings: AppSettings, manual: Boolean): Result {
         val store = Store(context)
         if (boardUrl != null) {
-            // Short wait: when the saved IVRM visit has expired the page just hangs.
-            val direct = browse(context, boardUrl, followMobileCrew = false, timeoutMs = 15_000)
+            // Long enough for a weak signal; when the saved IVRM visit has expired the page just hangs.
+            val direct = browse(context, boardUrl, followMobileCrew = false, timeoutMs = 30_000)
             if (direct !is Result.Failed && direct != Result.Blocked) return direct
             if (direct == Result.Blocked && !manual) return direct // refused: say so, and leave CN alone for a while
             val why = if (direct is Result.Failed) direct.reason else "IVRM answered 403"

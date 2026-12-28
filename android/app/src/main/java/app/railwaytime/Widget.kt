@@ -84,7 +84,7 @@ data class Summary(
             val updated = if (store.refreshing) "Refreshing…" else when (store.status) {
                 Store.Status.SIGN_IN -> "IVRM visit expired · refresh"
                 Store.Status.BLOCKED -> "CN refused · open app to sign in"
-                Store.Status.ERROR -> "Couldn't refresh · last ${updatedAt ?: "never"}"
+                Store.Status.ERROR -> (if (store.statusDetail?.startsWith("No signal") == true) "No signal" else "Couldn't refresh") + " · last ${updatedAt ?: "never"}"
                 else -> if (updatedAt == null) "Not loaded yet" else "Updated $updatedAt" + if (stale) " · old" else ""
             } + if (store.refreshing) "" else {
                 val next = store.nextRefreshAt.takeIf { it > System.currentTimeMillis() }?.let {

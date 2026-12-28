@@ -16,8 +16,8 @@ class SignInCheckTest {
         assertEquals(Verdict.REFUSED, verdict(Read.REFUSED, online = true, misses = 1))
     }
 
-    @Test fun aPageWithoutTheBoardHasToHappenTwice() {
-        assertEquals(Verdict.WAIT, verdict(Read.NO_BOARD, online = true, misses = 1))
-        assertEquals(Verdict.PROBABLY_EXPIRED, verdict(Read.NO_BOARD, online = true, misses = 2))
+    @Test fun aPageWithoutTheBoardHasToHappenThreeTimes() {
+        assertEquals(Verdict.WAIT, verdict(Read.NO_BOARD, online = true, misses = 2))
+        assertEquals(Verdict.PROBABLY_EXPIRED, verdict(Read.NO_BOARD, online = true, misses = 3))
     }
 }

@@ -12,7 +12,6 @@ import android.os.SystemClock
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
-import app.railwaytime.core.BoardParser
 import app.railwaytime.core.PageText
 import org.json.JSONArray
 
@@ -60,6 +59,7 @@ object CnWeb {
         forMs: Long = 6_000,
         onText: (String) -> Unit = {},
     ) {
+        val settle = app.railwaytime.core.BoardSettle()
         val until = SystemClock.uptimeMillis() + forMs
         // Not view.postDelayed: a WebView that isn't on screen (background refresh) never runs those.
         val main = Handler(Looper.getMainLooper())
@@ -70,8 +70,8 @@ object CnWeb {
                 val text = IvrmFetcher.decodeJs(json)
                 onText(text)
                 when {
-                    BoardParser.looksLikeBoard(text) -> done(text)
-                    SystemClock.uptimeMillis() >= until -> done(null)
+                    settle.ready(text, SystemClock.uptimeMillis()) -> done(text)
+                    !settle.waiting && SystemClock.uptimeMillis() >= until -> done(null)
                     else -> main.postDelayed(::attempt, everyMs)
                 }
             }

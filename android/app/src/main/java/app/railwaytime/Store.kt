@@ -47,6 +47,7 @@ class Store(context: Context) {
             snapshot(), fetchedAt.takeIf { it > 0 }?.let(::boardTime),
             BoardParser.parse(text, LocalDate.now()), boardTime(now), s.callLeadMin.toLong(),
         )
+        if (signedInSince == 0L) signedInSince = now
         val edit = prefs.edit()
             .putString("just_ordered", open.entries.joinToString("\n") { "${it.key}=${it.value}" })
         if (url != null && url.startsWith("http")) edit.putString("board_url", url)
@@ -60,7 +61,21 @@ class Store(context: Context) {
             .apply()
     }
 
+    /** First board read since the last CN sign-in (0 = signed out), to see how long sign-ins last. */
+    var signedInSince: Long
+        get() = prefs.getLong("signed_in_since", 0)
+        set(v) = prefs.edit().putLong("signed_in_since", v).apply()
+
+    /** No signal says nothing about the sign-in, so an expired or refused one stays marked. */
+    fun setStatusOffline() {
+        if (status == Status.OK || status == Status.ERROR) setStatus(Status.ERROR, "No signal. I'll read it as soon as it's back.")
+    }
+
     fun setStatus(status: Status, detail: String? = null) {
+        if ((status == Status.SIGN_IN || status == Status.BLOCKED) && signedInSince > 0) {
+            log("the CN sign-in lasted ${app.railwaytime.core.Span.text((fetchedAt - signedInSince) / 60_000)}")
+            signedInSince = 0
+        }
         prefs.edit()
             .putString("status", status.name)
             .putString("status_detail", detail)
@@ -177,6 +192,10 @@ class Store(context: Context) {
     var signInSentFor: Long
         get() = prefs.getLong("sign_in_sent_for", 0)
         set(v) = prefs.edit().putLong("sign_in_sent_for", v).apply()
+    /** The expiry (by its last board) for which opening the app already tried CN's sign-in by itself. */
+    var renewedFor: Long
+        get() = prefs.getLong("renewed_for", 0)
+        set(v) = prefs.edit().putLong("renewed_for", v).apply()
     /** Background reads in a row, with internet, that didn't get the board. */
     var misses: Int
         get() = prefs.getInt("misses", 0)

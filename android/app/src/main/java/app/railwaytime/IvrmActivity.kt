@@ -311,9 +311,23 @@ class IvrmActivity : Activity() {
     companion object {
         private const val EXTRA_SIGN_IN = "sign_in"
 
+        /** On screen now, so timed refreshes hold off. */
+        @Volatile var open = false
+            private set
+
         /** Opened by the sign-in alert: closes by itself once the board has been read. */
         fun fromAlert(context: android.content.Context, how: BoardAlerts.SignIn): Intent =
             Intent(context, IvrmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_SIGN_IN, how.name)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        open = true
+    }
+
+    override fun onStop() {
+        open = false
+        super.onStop()
     }
 
     override fun onDestroy() {
