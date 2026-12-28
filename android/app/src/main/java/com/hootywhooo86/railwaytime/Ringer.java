@@ -23,7 +23,11 @@ public class Ringer extends Plugin {
     public void load() {
         RingService.onChange = () -> {
             if (getBridge() == null) return;
-            getActivity().runOnUiThread(() -> notifyListeners("change", new JSObject()));
+            getActivity().runOnUiThread(() -> {
+                // Only a ringing alarm may show over the lock screen; once it stops, the phone locks normally again.
+                if (RingService.current == null && Build.VERSION.SDK_INT >= 27) getActivity().setShowWhenLocked(false);
+                notifyListeners("change", new JSObject());
+            });
         };
     }
 
