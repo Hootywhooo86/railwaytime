@@ -268,6 +268,10 @@ class Store(context: Context) {
         edit.apply()
     }
 
+    /** Folded sections on the main screen. */
+    fun isOpen(section: String, default: Boolean) = prefs.getBoolean("open_$section", default)
+    fun setOpen(section: String, open: Boolean) = prefs.edit().putBoolean("open_$section", open).apply()
+
     /** The Picasso painted from your board. */
     var picasso: Boolean
         get() = prefs.getBoolean("picasso", true)

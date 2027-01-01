@@ -69,12 +69,12 @@ class IvrmActivity : Activity() {
             closeSecondPages()
             autoCrew = false
             fellBack = false
-            main.loadUrl(settings.ivrmUrl)
+            pages.first().loadUrl(settings.ivrmUrl)
         }
         findViewById<Button>(R.id.btn_sharepoint).setOnClickListener {
             closeSecondPages()
             autoCrew = false
-            main.loadUrl(settings.sharepointUrl)
+            pages.first().loadUrl(settings.sharepointUrl)
         }
         findViewById<Button>(R.id.btn_done).setOnClickListener { finish() }
         findViewById<Button>(R.id.btn_fresh).setOnClickListener { signInFresh() }
@@ -123,10 +123,13 @@ class IvrmActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             if (justFailed(url)) return // the error page: keep saying what went wrong
             log("open ${CnWeb.safeUrl(url)}")
+            watchForHang(url)
             status.text = if (IvrmFetcher.isSignInUrl(url)) "Sign in with your CN account" else "Loading ${hostOf(url)}…"
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            if (view !in pages) return // closed meanwhile
+            if (!IvrmFetcher.isSignInUrl(url)) handler.removeCallbacks(slow)
             if (view == top && !IvrmFetcher.isSignInUrl(url) && status.text.startsWith("Loading")) {
                 status.text = "${hostOf(url)} · open Mobile Crew to load your board"
             }
@@ -136,6 +139,7 @@ class IvrmActivity : Activity() {
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame && !justFailed(request.url.toString())) {
                 failed(request)
+                handler.removeCallbacks(slow)
                 log("error ${CnWeb.safeUrl(request.url.toString())}: ${error.description} (${error.errorCode})")
                 status.text = "Couldn't load ${request.url.host}: ${error.description} (${error.errorCode})"
                 ivrmFailed(request.url.host, "error ${error.errorCode}")
@@ -145,6 +149,7 @@ class IvrmActivity : Activity() {
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
             if (request.isForMainFrame && response.statusCode >= 400) {
                 failed(request)
+                handler.removeCallbacks(slow)
                 log("HTTP ${response.statusCode} ${CnWeb.safeUrl(request.url.toString())}")
                 status.text = "${request.url.host} answered HTTP ${response.statusCode} ${response.reasonPhrase.orEmpty()}"
                 ivrmFailed(request.url.host, "HTTP ${response.statusCode}")
@@ -233,8 +238,7 @@ class IvrmActivity : Activity() {
         if (host?.contains("ivrm", ignoreCase = true) != true) return
         if (fellBack) {
             // Even a fresh visit from SharePoint is refused: CN's security doesn't let this browser in.
-            status.text = "CN didn't open the board for this app ($why). Nothing was read. Try SIGN IN FRESH once. If it says this again, use CHROME."
-            findViewById<Button>(R.id.btn_fresh).visibility = android.view.View.VISIBLE
+            status.text = "CN didn't open the board for this app ($why). Nothing was read. Tap START OVER once. If it says this again, use CHROME."
             return
         }
         fellBack = true
@@ -247,20 +251,39 @@ class IvrmActivity : Activity() {
         }
     }
 
-    /** Forgets this app's old CN sign-in (a stale one can be refused) and starts over at the sign-in page. */
+    /**
+     * The full reset, for when it hangs: brand-new browser pages, and every cookie, saved site data and
+     * remembered login gone, so Microsoft asks for your password and Authenticator again.
+     */
     private fun signInFresh() {
-        log("signing in fresh")
-        findViewById<Button>(R.id.btn_fresh).visibility = android.view.View.GONE
-        closeSecondPages()
-        android.webkit.WebStorage.getInstance().deleteAllData()
-        CookieManager.getInstance().removeAllCookies {
-            if (isDestroyed) return@removeAllCookies
-            CookieManager.getInstance().flush()
-            // One straight try: fellBack stays set, so another refusal ends here instead of looping.
-            fellBack = true
-            autoCrew = true
-            pages.first().loadUrl(sharepointUrl)
+        log("starting over: browser reset, full sign-in needed")
+        status.text = "Clearing the old sign-in…"
+        handler.removeCallbacksAndMessages(null)
+        RefreshScheduler.stopNow(this)
+        // Nothing can be read until you've signed in, so timed refreshes and the automatic retry wait.
+        Store(this).run { setStatus(Store.Status.SIGN_IN); renewedFor = fetchedAt }
+        val old = pages.toList()
+        pages.clear()
+        loads.clear()
+        followedFrames.clear()
+        pages += WebView(this).also {
+            setUp(it)
+            frame.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
+        old.forEach { frame.removeView(it); CnWeb.close(it) }
+        failedUrl = null
+        // One straight try: fellBack stays set, so another refusal ends here instead of looping.
+        fellBack = true
+        autoCrew = true
+        CnWeb.forgetSignIn(this) { if (!isDestroyed) pages.first().loadUrl(sharepointUrl) }
+    }
+
+    private val slow = Runnable { status.text = "This is taking a while. If it's stuck, tap START OVER." }
+
+    /** Says what to do when a page hangs. Microsoft's page gets longer: you may be busy with Authenticator. */
+    private fun watchForHang(url: String?) {
+        handler.removeCallbacks(slow)
+        handler.postDelayed(slow, if (IvrmFetcher.isSignInUrl(url)) 90_000 else 25_000)
     }
 
     private fun closePage(view: WebView) {
@@ -331,6 +354,7 @@ class IvrmActivity : Activity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         pages.forEach(CnWeb::close)
         super.onDestroy()
     }

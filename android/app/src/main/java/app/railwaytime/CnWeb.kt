@@ -40,6 +40,17 @@ object CnWeb {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
     }
 
+    /** Everything the app's browser remembers about your sign-in. Your board and settings stay. */
+    fun forgetSignIn(context: Context, done: () -> Unit) {
+        android.webkit.WebStorage.getInstance().deleteAllData()
+        android.webkit.WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword()
+        WebView.clearClientCertPreferences(null)
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            done()
+        }
+    }
+
     /** Closes a page and clears anything the browser cached from it. Your sign-in stays. */
     fun close(web: WebView) {
         web.stopLoading()

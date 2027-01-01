@@ -80,25 +80,27 @@
                 android:textSize="17sp" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btn_duty"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:layout_marginBottom="0dp"
-            android:textSize="12sp"
-            android:text="OFF DUTY" />
-
-        <Button
-            android:id="@+id/btn_nap"
-            style="@style/PixelButtonWide"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/pixel_button"
-            android:tag="accent"
-            android:textSize="12sp"
-            android:text="NAP STOP" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/btn_duty"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:text="OFF DUTY" />
+            <Button
+                android:id="@+id/btn_nap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:tag="accent"
+                android:text="NAP STOP" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/on_duty_note"
@@ -112,6 +114,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
+
+            <Button
+                android:id="@+id/btn_need_sign_in"
+                style="@style/PixelButtonWide"
+                android:layout_marginTop="14dp"
+                android:lineSpacingExtra="6dp"
+                android:tag="alert"
+                android:text="CN SIGN-IN NEEDED\nTAP TO SIGN IN"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/trip_ask"
@@ -278,24 +289,24 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
-                <TextView style="@style/Heading" android:text="YOUR BOARD, BY PICASSO" />
+                <TextView android:id="@+id/h_picasso" style="@style/Heading" android:text="YOUR BOARD, BY PICASSO" />
                 <app.railwaytime.PicassoView
                     android:id="@+id/picasso"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content" />
             </LinearLayout>
 
-            <TextView style="@style/Heading" android:text="AHEAD OF YOU" />
+            <TextView android:id="@+id/h_board" style="@style/Heading" android:text="AHEAD OF YOU" />
             <TextView android:id="@+id/board" style="@style/Mono" />
 
-            <TextView style="@style/Heading" android:text="TRAIN ORDER" />
+            <TextView android:id="@+id/h_order" style="@style/Heading" android:text="TRAIN ORDER" />
             <TextView android:id="@+id/order" style="@style/Mono" />
 
-            <TextView style="@style/Heading" android:text="CATS" />
+            <TextView android:id="@+id/h_cats" style="@style/Heading" android:text="CATS" />
             <TextView android:id="@+id/cats" style="@style/Card" />
         </LinearLayout>
 
-        <TextView style="@style/Heading" android:text="ASK AN AI" />
+        <TextView android:id="@+id/h_ai" style="@style/Heading" android:text="ASK AN AI" />
 
         <Button
             android:id="@+id/btn_ask_ai"
@@ -311,18 +322,7 @@
             android:layout_marginTop="8dp"
             android:text="LIVE CONNECTION" />
 
-        <TextView style="@style/Heading" android:text="UPDATE THE BOARD" />
-        <TextView
-            style="@style/Note"
-            android:layout_marginTop="0dp"
-            android:text="CN blocks the in-app browser, so update from Chrome: the wdiw shortcut sends the board here in one tap. Copying the IVRM page in Chrome also works; it's picked up when you come back." />
-
-        <Button
-            android:id="@+id/btn_chrome_update"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Update from Chrome" />
+        <TextView style="@style/Heading" android:text="CN SIGN-IN" />
 
         <Button
             android:id="@+id/btn_signin"
@@ -330,6 +330,27 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Sign in to IVRM" />
+
+        <Button
+            android:id="@+id/btn_reset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Stuck? Reset CN sign-in" />
+
+        <TextView android:id="@+id/h_backup" style="@style/Heading" android:text="OTHER WAYS TO UPDATE" />
+        <TextView
+            android:id="@+id/backup_note"
+            style="@style/Note"
+            android:layout_marginTop="0dp"
+            android:text="For when CN won't load in the app. The wdiw shortcut in Chrome sends the board here in one tap. Copying the IVRM page in Chrome also works; it's picked up when you come back." />
+
+        <Button
+            android:id="@+id/btn_chrome_update"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Update from Chrome" />
 
         <Button
             android:id="@+id/btn_screenshot"

@@ -119,6 +119,13 @@ object RefreshScheduler {
 
     private fun everyMs(context: Context) = Store(context).settings.refreshMin.coerceAtLeast(5) * 60_000L
 
+    /** Ends a read that's running now; the next timed one stays armed. */
+    fun stopNow(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        WorkManager.getInstance(context).cancelUniqueWork(SIGNAL)
+        context.stopService(Intent(context, RefreshService::class.java))
+    }
+
     /** One read came up empty: look once more in two minutes instead of waiting the whole interval. */
     fun retrySoon(context: Context) = scheduleNext(context, RETRY_MS)
 
@@ -311,7 +318,7 @@ object Refresher {
                     if (!manual && online && store.misses == 1) RefreshScheduler.retrySoon(context)
                 }
                 IvrmFetcher.Result.Blocked -> {
-                    store.setStatus(Store.Status.BLOCKED, "CN refused the page (HTTP 403). Open SIGN IN and sign in fresh. If CN still refuses, use UPDATE FROM CHROME.")
+                    store.setStatus(Store.Status.BLOCKED, "CN refused the page (HTTP 403). Tap RESET CN SIGN-IN. If CN still refuses, use UPDATE FROM CHROME.")
                     store.log("refresh: IVRM answered 403 (blocked) — pausing automatic refresh")
                 }
             }

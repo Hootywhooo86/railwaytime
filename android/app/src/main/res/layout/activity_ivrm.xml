@@ -33,8 +33,7 @@
         android:layout_marginEnd="8dp"
         android:layout_marginBottom="8dp"
         android:tag="accent"
-        android:text="SIGN IN FRESH"
-        android:visibility="gone" />
+        android:text="STUCK? START OVER" />
 
     <FrameLayout
         android:id="@+id/web_frame"

@@ -66,6 +66,17 @@ class MainActivity : Activity() {
                 startActivity(Intent(this, IvrmActivity::class.java))
             }
         }
+        findViewById<Button>(R.id.btn_need_sign_in).setOnClickListener {
+            val how = if (Store(this).status == Store.Status.BLOCKED) BoardAlerts.SignIn.FRESH else BoardAlerts.SignIn.NORMAL
+            startActivity(IvrmActivity.fromAlert(this, how))
+        }
+        findViewById<Button>(R.id.btn_reset).setOnClickListener { resetSignIn() }
+        fold(R.id.h_picasso, true, R.id.picasso)
+        fold(R.id.h_board, true, R.id.board)
+        fold(R.id.h_order, true, R.id.order)
+        fold(R.id.h_cats, false, R.id.cats)
+        fold(R.id.h_ai, true, R.id.btn_ask_ai, R.id.btn_live)
+        fold(R.id.h_backup, false, R.id.backup_note, R.id.btn_chrome_update, R.id.btn_screenshot, R.id.btn_paste)
         findViewById<Button>(R.id.btn_settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<Button>(R.id.btn_share).setOnClickListener { shareDebug() }
         findViewById<Button>(R.id.btn_ask_ai).setOnClickListener { askAi() }
@@ -188,6 +199,8 @@ class MainActivity : Activity() {
         put(R.id.train_name, s.prediction?.myTrain?.train?.symbol ?: s.train)
         put(R.id.train_call, s.trainSub)
         showOutlook(s)
+        findViewById<View>(R.id.btn_need_sign_in).visibility =
+            if (!store.refreshing && store.status in listOf(Store.Status.SIGN_IN, Store.Status.BLOCKED)) View.VISIBLE else View.GONE
         findViewById<View>(R.id.trip_ask).visibility = if (Trips.question(store) != null) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.train).apply {
             text = trainTable(s)
@@ -228,6 +241,31 @@ class MainActivity : Activity() {
                 c.location?.let { "Location $it" },
             ).joinToString("\n")
         } ?: "Sign in to IVRM to load your board."
+    }
+
+    /** Tap a heading to fold its section away; remembered. */
+    private fun fold(heading: Int, openAtFirst: Boolean, vararg parts: Int) {
+        val store = Store(this)
+        val h = findViewById<TextView>(heading)
+        val key = resources.getResourceEntryName(heading)
+        val title = h.text.toString()
+        fun show() {
+            val open = store.isOpen(key, openAtFirst)
+            h.text = (if (open) "- " else "+ ") + title
+            h.contentDescription = "$title, " + if (open) "open. Tap to close" else "closed. Tap to open"
+            parts.forEach { findViewById<View>(it).visibility = if (open) View.VISIBLE else View.GONE }
+        }
+        h.setOnClickListener { store.setOpen(key, !store.isOpen(key, openAtFirst)); show() }
+        show()
+    }
+
+    private fun resetSignIn() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Reset CN sign-in?")
+            .setMessage("This wipes the app's browser and opens Microsoft's sign-in from scratch. Have your password and Authenticator ready. Your board, settings and trip history stay.")
+            .setPositiveButton("Reset") { _, _ -> startActivity(IvrmActivity.fromAlert(this, BoardAlerts.SignIn.FRESH)) }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** How sure it is, how early or late it could come, and how the app has done so far. */
